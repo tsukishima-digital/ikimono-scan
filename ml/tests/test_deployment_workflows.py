@@ -310,7 +310,7 @@ def test_training_runtime_uses_the_security_patched_pytorch_stack():
     dependencies = set(project["project"]["dependencies"])
     dockerfile = ML_DOCKERFILE.read_text()
 
-    assert "torch>=2.13,<2.15" in dependencies
+    assert "torch>=2.13,<2.17" in dependencies
     assert "torchvision>=0.28,<0.30" in dependencies
     assert dockerfile.startswith("FROM pytorch/pytorch:2.14.1-cuda13.0-cudnn9-runtime\n")
     assert 'PATH="/opt/venv/bin:$PATH"' in dockerfile

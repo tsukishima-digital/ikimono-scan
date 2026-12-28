@@ -12,9 +12,9 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).parents[1]
 PRODUCTION_ROOT = REPOSITORY_ROOT / "infra" / "production"
 # cloudflare/terraform-provider-cloudflare#5704 の再発に対する限定的な復旧。
-# 5.28.1 でも Worker の ModifyPlan は startup_time_ms を unknown に戻さない。
+# 5.29.0 の WorkersScriptResource.ModifyPlan は変更時に startup_time_ms を unknown に戻す。
 # Worker を変更する本番 deploy が復旧なしで2回成功するまで維持する。
-AUDITED_CLOUDFLARE_PROVIDER_VERSION = "5.28.1"
+AUDITED_CLOUDFLARE_PROVIDER_VERSION = "5.29.0"
 
 TerraformRun = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
