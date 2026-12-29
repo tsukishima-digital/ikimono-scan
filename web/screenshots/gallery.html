@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画面一覧｜生き物スキャン</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:auto; max-width:1600px; padding:0 clamp(16px,4vw,64px) 44px; font:14px/1.5 system-ui,sans-serif; background:#f6f6f6; color:#111 }
+  header,nav,section,form { display:flex; align-items:center; gap:12px }
+  header { margin:32px 0 10px; flex-wrap:wrap }
+  header b { background:#b6eb2e; border-radius:9px; padding:6px 10px }
+  header span,small { color:#606060; font-variant-numeric:tabular-nums }
+  h1 { margin:0; font-size:clamp(24px,3vw,34px); letter-spacing:-.04em }
+  p { margin:4px 0 12px; color:#555 }
+  section { position:sticky; top:0; flex-wrap:wrap; justify-content:space-between; background:#f6f6f6; padding:14px 0; margin-bottom:10px }
+  nav { gap:4px; overflow:auto; scrollbar-width:thin }
+  button,form a { color:inherit; font:inherit; text-decoration:none; border:0; cursor:pointer; background:white; border-radius:9px; padding:10px 13px; white-space:nowrap }
+  button:hover,form a:hover { background:#e4e4e4 }
+  button[aria-pressed=true] { background:black; color:white }
+  #devices button[aria-pressed=true] { background:#b6eb2e; color:black }
+  main { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr)); gap:26px 20px }
+  main.desktop { grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr)) }
+  article { min-width:0 }
+  article button { display:block; width:100%; padding:0; border:1px solid #ddd; border-radius:15px; overflow:hidden; cursor:zoom-in }
+  article button:hover { outline:2px solid }
+  article img { display:block; width:100%; aspect-ratio:var(--ratio); object-fit:cover; object-position:top }
+  h2 { display:flex; gap:8px; align-items:baseline; margin:0 0 7px; font-size:15px }
+  small { font-size:12px; font-weight:500 }
+  article small:last-child { display:block; margin-top:7px; overflow-wrap:anywhere }
+  dialog { padding:0; border:0; border-radius:14px; max-width:96vw; max-height:96dvh; background:white; color:inherit }
+  dialog::backdrop { background:#000b }
+  body:has(dialog[open]) { overflow:hidden }
+  form { padding:8px; white-space:nowrap; gap:4px; border-bottom:1px solid #ddd }
+  form strong { margin-right:auto; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+  form button,form a { padding:8px; font-weight:bold }
+  #zoom { overflow:auto; max-height:calc(96dvh - 60px) }
+  #zoom img { display:block; max-width:100%; height:auto }
+  details { margin-top:44px; font-size:13px; color:#555; overflow-wrap:anywhere }
+  summary { cursor:pointer }
+  details a { color:inherit }
+  @media (max-width:720px) {
+    header { margin:16px 0 8px }
+    header span { width:100% }
+    section { gap:8px; padding:10px 0 }
+    nav { width:100% }
+    nav button { flex:1 0 auto; padding:9px 6px; font-size:13px }
+  }
+</style>
+<header><b>生き物スキャン</b><h1>画面一覧</h1><span id="count"></span></header>
+<p>画像を選ぶと全体を表示します。撮影には見本写真を使い、判定結果にはサンプルの値を使っています。</p>
+<section>
+  <nav id="groups" aria-label="画面の種類"></nav>
+  <nav id="devices" aria-label="画面サイズ"></nav>
+</section>
+<main></main>
+<details><summary>アプリ内の写真の出典とライセンス</summary><ul></ul></details>
+<dialog aria-labelledby="heading">
+  <form method="dialog">
+    <button type="button" aria-label="前の画面">←</button>
+    <button type="button" aria-label="次の画面">→</button>
+    <strong id="heading"></strong>
+    <a download>PNG ↓</a>
+    <button aria-label="閉じる">✕</button>
+  </form>
+  <div id="zoom"><img alt=""></div>
+</dialog>
+<script type="application/json" id="data">/* GALLERY_DATA */</script>
+<script>
+  const $ = (selector) => document.querySelector(selector);
+  const {label, devices, screens, images, credits} = JSON.parse($("#data").textContent);
+  $("#data").remove();
+  const dialog = $("dialog");
+  const main = $("main");
+  const all = "すべて";
+  let device = "mobile", group = all, cards, current;
+  const number = i => String(i + 1).padStart(2, "0");
+
+  function show(index) {
+    current = (index + cards.length) % cards.length;
+    const {image, title, id} = cards[current];
+    $("#heading").textContent = title;
+    $("#zoom img").src = image.src;
+    $("#zoom img").alt = title;
+    $("form a").href = image.src;
+    $("form a").download = device + "-" + id + ".png";
+    if (!dialog.open) dialog.showModal();
+    $("#zoom").scrollTop = 0;
+  }
+  $("form button:first-child").onclick = () => show(current - 1);
+  $("form button:nth-child(2)").onclick = () => show(current + 1);
+  dialog.onkeydown = e => {
+    if (e.key === "ArrowLeft") show(current - 1);
+    if (e.key === "ArrowRight") show(current + 1);
+  };
+
+  function render() {
+    main.className = device;
+    main.style.setProperty("--ratio", devices[device].width + "/" + devices[device].height);
+    main.replaceChildren();
+    cards = [];
+    screens.forEach((screen, i) => {
+      if (group !== all && group !== screen.group) return;
+      const index = cards.length;
+      const article = document.createElement("article");
+      const title = number(i) + "　" + screen.title;
+      const heading = document.createElement("h2");
+      heading.textContent = title;
+      const button = document.createElement("button");
+      const image = new Image();
+      image.alt = screen.title + "を拡大";
+      image.loading = "lazy";
+      image.src = "data:image/png;base64," + images[device][i];
+      button.onclick = () => show(index);
+      button.append(image);
+      const caption = document.createElement("small");
+      caption.textContent = screen.url;
+      article.append(heading, button, caption);
+      main.append(article);
+      cards.push({image, title, id: screen.id});
+    });
+    const prefix = label === "latest" ? "" : label + "　";
+    $("#count").textContent = prefix + (group === all ? screens.length : cards.length + " / " + screens.length) + " 画面";
+  }
+
+  function controls(nav, choices, select) {
+    for (const [key, text] of Object.entries(choices)) {
+      const button = document.createElement("button");
+      button.textContent = text;
+      button.setAttribute("aria-pressed", !nav.childElementCount);
+      button.onclick = () => {
+        for (const item of nav.children) item.setAttribute("aria-pressed", item === button);
+        select(key);
+        render();
+        scrollTo(0, 0);
+      };
+      nav.append(button);
+    }
+  }
+  const groups = [all, ...new Set(screens.map(screen => screen.group))];
+  controls($("#groups"), Object.fromEntries(groups.map(g => [g, g])), key => group = key);
+  controls($("#devices"), {
+    mobile: "スマホ　" + devices.mobile.width + " × " + devices.mobile.height,
+    desktop: "PC　" + devices.desktop.width + " × " + devices.desktop.height
+  }, key => device = key);
+  render();
+
+  function link(text, href) {
+    const anchor = document.createElement("a");
+    anchor.textContent = text;
+    anchor.href = href;
+    return anchor;
+  }
+  for (const {commonName, photo} of credits) {
+    const item = document.createElement("li");
+    item.append(link(commonName, photo.sourcePhotoUrl), "　" + photo.attribution + " / ", link(photo.license, photo.licenseUrl));
+    $("details ul").append(item);
+  }
+</script>
+</html>

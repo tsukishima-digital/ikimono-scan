@@ -106,12 +106,12 @@ describe("App", () => {
     expect(window.location.pathname).toBe("/");
     expect(
       screen.getByRole("heading", {
-        name: "見つけた生き物の、名前を調べる",
+        name: "写真をとって調べよう",
       }),
     ).toBeInTheDocument();
     expect(getUserMedia).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("link", { name: "生物を判定する" }));
+    fireEvent.click(screen.getByRole("link", { name: "カメラを開く" }));
 
     expect(window.location.pathname).toBe("/scan");
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
@@ -123,7 +123,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/how-to");
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "写真から始める" }));
+    fireEvent.click(screen.getByRole("button", { name: "写真を選ぶ" }));
 
     expect(window.location.pathname).toBe("/scan");
     expect(window.location.search).toBe("?mode=photo");
@@ -170,7 +170,7 @@ describe("App", () => {
 
     expect(window.location.pathname).toBe("/");
     expect(
-      screen.getByRole("heading", { name: "見つけた生き物の、名前を調べる" }),
+      screen.getByRole("heading", { name: "写真をとって調べよう" }),
     ).toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe("App", () => {
       transform: "scale(1.15)",
     });
     expect(screen.getByText("判定範囲")).toBeInTheDocument();
-    expect(screen.getByText("虫全体を中央に収める")).toBeInTheDocument();
+    expect(screen.getByText("生き物の全体を中央に")).toBeInTheDocument();
   });
 
   it("orders the Japanese navigation around understanding before action", async () => {
@@ -210,17 +210,15 @@ describe("App", () => {
     const menu = screen.getByRole("navigation", {
       name: "メインナビゲーション",
     });
-    expect(
-      within(menu)
-        .getAllByRole("link")
-        .map((link) => within(link).getByTestId("menu-link-label").textContent),
-    ).toEqual([
-      "このサイトについて",
-      "判定できる生き物",
-      "使い方",
-      "更新情報",
-      "生物を判定する",
+    const labels = within(menu)
+      .getAllByRole("link")
+      .map((link) => within(link).getByTestId("menu-link-label").textContent);
+    expect(labels).toEqual([
+      ...contentPageRoutes.map(({ menuLabel }) => menuLabel),
+      "生き物を調べる",
     ]);
+    expect(labels[0]).toBe("ホーム");
+    expect(labels.indexOf("使い方")).toBeLessThan(labels.indexOf("更新情報"));
     expect(screen.getByRole("link", { name: "使い方" })).toHaveAttribute(
       "href",
       "/how-to#photo-guide",
@@ -229,12 +227,12 @@ describe("App", () => {
 
     expect(window.location.pathname).toBe("/changelog");
     expect(
-      screen.getByRole("heading", { name: "Changelog" }),
+      screen.getByRole("heading", { name: "更新情報" }),
     ).toBeInTheDocument();
   });
 
   it.each([
-    ["/scan", "生物を判定する"] as const,
+    ["/scan", "生き物を調べる"] as const,
     ...contentPageRoutes.flatMap(({ menuLabel, paths }) =>
       paths.map((path) => [path, menuLabel] as const),
     ),
@@ -245,12 +243,13 @@ describe("App", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "メニューを開く" }));
 
-    expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+    const menu = within(screen.getByRole("navigation"));
+    expect(menu.getByRole("link", { name: label })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(
-      within(screen.getByRole("link", { name: label })).getByTestId(
+      within(menu.getByRole("link", { name: label })).getByTestId(
         "current-page-cursor",
       ),
     ).toBeInTheDocument();
@@ -284,7 +283,7 @@ describe("App", () => {
 
     expect(
       await screen.findByText(
-        "カメラを利用できないため、写真から選んでください。",
+        "カメラが使えません。保存した写真を選んでください。",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "写真" })).toHaveAttribute(
@@ -310,12 +309,14 @@ describe("App", () => {
     });
 
     await waitFor(() => expect(mockedCreateClassifier).toHaveBeenCalledOnce());
-    expect(await screen.findByText("判定結果")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "クビアカツヤカミキリ" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("名前の候補")).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "判定する写真" })).toHaveStyle({
       transform: "scale(1.15)",
     });
     expect(screen.getByText("判定範囲")).toBeInTheDocument();
-    expect(screen.getByText("クビアカツヤカミキリ")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "選び直す" }),
     ).toBeInTheDocument();
@@ -339,7 +340,7 @@ describe("App", () => {
     });
 
     expect(await screen.findByText("写真を判定しています")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "撮影" }));
+    fireEvent.click(screen.getByRole("button", { name: "カメラを開く" }));
 
     await act(async () => {
       pending.resolve(classificationResult("古い判定", "old"));
@@ -416,7 +417,7 @@ describe("App", () => {
     );
     expect(await screen.findByText("写真を判定しています")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "メニューを開く" }));
-    fireEvent.click(screen.getByRole("link", { name: "このサイトについて" }));
+    fireEvent.click(screen.getByRole("link", { name: "ホーム" }));
 
     await waitFor(() =>
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview"),
@@ -428,7 +429,7 @@ describe("App", () => {
       await pending.promise.catch(() => undefined);
     });
     expect(
-      screen.getByRole("heading", { name: "見つけた生き物の、名前を調べる" }),
+      screen.getByRole("heading", { name: "写真をとって調べよう" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("離脱後の失敗")).not.toBeInTheDocument();
   });
@@ -544,10 +545,15 @@ describe("App", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "甲虫を判定できませんでした",
+        name: "名前がわかりませんでした",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("ガムシ")).not.toBeInTheDocument();
+    expect(screen.queryByText(/判定スコア/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "撮り方のコツ" })).toHaveAttribute(
+      "href",
+      "/how-to#photo-guide",
+    );
   });
 
   it("routes product information to the public home page", () => {
@@ -560,42 +566,30 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "見つけた生き物の、名前を調べる",
+        name: "写真をとって調べよう",
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "見つけた生き物を写真に撮ると、名前の候補を調べられます。",
-      ),
+      screen.getByText(/写真は外に送らず、この端末で調べます/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "写真は端末内で判定" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /写真の判定処理は端末内で完結し、画像データを外部へ送信しません/,
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /ページを開いている間なら、電波の届かない場所でも判定できます/,
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "実装をオープンソースで公開" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("ソースコードはGitHubで公開しています。"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "生物を判定する" }),
-    ).toHaveAttribute("href", "/scan");
-    expect(
-      screen.getByRole("region", { name: "生き物スキャンについて" }),
-    ).toHaveTextContent("現在は、日本で観察された甲虫422種に対応");
-    expect(screen.getByRole("banner", { name: "サイトヘッダー" })).toHaveClass(
-      "fixed",
+    expect(screen.getByRole("link", { name: "カメラを開く" })).toHaveAttribute(
+      "href",
+      "/scan",
     );
+    expect(
+      screen.getByRole("link", { name: "日本で見られる甲虫422種に対応" }),
+    ).toHaveAttribute("href", "/supported-species");
+    expect(
+      within(screen.getByRole("contentinfo")).getByRole("link", {
+        name: "GitHub",
+      }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/tsukishima-digital/ikimono-scan",
+    );
+    fireEvent.click(screen.getByRole("link", { name: "写真を選ぶ" }));
+    expect(window.location.search).toBe("?mode=photo");
+    expect(screen.getByLabelText("写真を選ぶ")).toBeInTheDocument();
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
@@ -609,11 +603,11 @@ describe("App", () => {
       screen.getByRole("heading", { name: "ページが見つかりません" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "見つけた生き物の、名前を調べる" }),
+      screen.queryByRole("heading", { name: "写真をとって調べよう" }),
     ).not.toBeInTheDocument();
   });
 
-  it("renders supported species and public evaluation values from the model manifest", async () => {
+  it("shows the supported species and a rounded accuracy from the model manifest", async () => {
     installCamera(vi.fn());
     window.history.replaceState({}, "", "/supported-species");
     vi.stubGlobal(
@@ -658,7 +652,7 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("2種", { selector: "strong" })).toBeInTheDocument();
     expect(
-      screen.getByText("写真をタップすると、大きく表示できます。"),
+      screen.getByRole("combobox", { name: "生き物を検索" }),
     ).toBeInTheDocument();
     const speciesList = screen.getByRole("list", {
       name: "判定できる生き物の一覧",
@@ -678,19 +672,13 @@ describe("App", () => {
     expect(
       screen.getByRole("img", { name: "ムネアカセンチコガネの写真" }),
     ).toHaveAttribute("loading", "lazy");
-    expect(screen.getByText("3,188枚")).toBeInTheDocument();
-    expect(screen.getByText("79.7%")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "分類の正解率は以下のようになっています。撮影条件などでパフォーマンスは上下することがあります。",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "GitHubで詳しく見る" }),
-    ).toHaveAttribute(
-      "href",
-      "https://github.com/tsukishima-digital/ikimono-scan",
-    );
+    const precision = screen.getByText("判定精度について");
+    expect(precision.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(precision);
+    const explanation = precision.closest("details")!;
+    expect(explanation).toHaveTextContent("約8割");
+    expect(explanation).toHaveTextContent("写真に写った生き物");
+    expect(explanation).not.toHaveTextContent(/3,?188|79\.7%|甲虫/);
 
     const photoButton = screen.getByRole("button", {
       name: "ヨナグニゴマフカミキリの写真を拡大",
@@ -835,16 +823,11 @@ describe("App", () => {
 
     render(<App />);
 
+    expect(screen.getByRole("heading", { name: "使い方" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "How to use" }),
+      screen.getByRole("heading", { name: "撮り方のコツ" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "判定しやすい写真を用意する" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/虫全体が中央に写り/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/見本の画像を参考にしてください/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("中央に1匹だけ")).toBeInTheDocument();
     expect(screen.queryByText(/左の見本/)).not.toBeInTheDocument();
     expect(screen.queryByText(/iNaturalist/)).not.toBeInTheDocument();
     expect(screen.queryByText(/学習/)).not.toBeInTheDocument();
@@ -860,22 +843,22 @@ describe("App", () => {
       ).getAllByRole("listitem"),
     ).toHaveLength(4);
     expect(
-      screen.getByText(/枠の半分から3分の2ほどを占める大きさ/),
+      screen.getByText(/枠の半分から3分の2が目安です/),
     ).toBeInTheDocument();
     expect(screen.getByTestId("model-crop-example")).toHaveClass(
       "aspect-square",
     );
     expect(screen.getByText("大きさの見本")).toBeInTheDocument();
     expect(
-      within(
-        screen.getByRole("region", { name: "判定しやすい写真を用意する" }),
-      ).queryByRole("link"),
+      within(screen.getByRole("region", { name: "撮り方のコツ" })).queryByRole(
+        "link",
+      ),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "カメラを開く" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "写真から始める" }),
+      screen.getByRole("button", { name: "写真を選ぶ" }),
     ).toBeInTheDocument();
     expect(getUserMedia).not.toHaveBeenCalled();
   });
@@ -946,15 +929,20 @@ describe("App", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: "Changelog" }),
+      screen.getByRole("heading", { name: "更新情報" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("v0.1.0")).toBeInTheDocument();
+    const [latest, original] = screen.getAllByRole("article");
     expect(
-      screen.getByRole("heading", { name: "甲虫分類機能の実装" }),
+      within(latest).getByRole("heading", { name: "画面を見やすくしました" }),
     ).toBeInTheDocument();
+    expect(original).toHaveTextContent("v0.1.0");
     expect(
-      screen.getByText(/判定モデル読込後のオフライン判定/),
+      screen.getByRole("heading", { name: "甲虫422種に対応しました" }),
     ).toBeInTheDocument();
+    expect(original).toHaveTextContent("写真で生き物の名前を調べられます");
+    expect(original).toHaveTextContent(
+      "画面を閉じるまでオフラインでも使えます",
+    );
     expect(screen.getByRole("banner", { name: "サイトヘッダー" })).toHaveClass(
       "fixed",
     );
@@ -984,10 +972,68 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "クビアカツヤカミキリ" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("95.4")).toBeInTheDocument();
+    expect(screen.getByText("95.4%")).toBeInTheDocument();
+    expect(screen.queryByText("ほかの候補")).not.toBeInTheDocument();
+    const alternatives = screen.getByRole("list", { name: "ほかの候補" });
+    expect(within(alternatives).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("ホソカミキリ")).toBeVisible();
+    expect(screen.getByText("ヒゲナガカミキリ")).toBeVisible();
+    const notice = within(
+      screen.getByRole("region", { name: "取り扱いの注意" }),
+    );
+    expect(
+      notice.getByRole("heading", { name: "生きたまま持ち運ばないでください" }),
+    ).toBeVisible();
+    expect(notice.getByText(/特定外来生物の可能性があります/)).toBeVisible();
+    expect(
+      notice.getByRole("link", { name: "環境省の情報を見る" }),
+    ).toBeVisible();
     expect(getUserMedia).not.toHaveBeenCalled();
     expect(mockedCreateClassifier).not.toHaveBeenCalled();
   });
+
+  it("explains the score on demand and keeps the safety message visible", () => {
+    window.history.replaceState({}, "", "/__dev/result?case=target");
+    render(<App />);
+    const info = screen.getByRole("button", { name: "判定スコアとは" });
+    const help = screen.getByText(/どの候補に近いかの目安/);
+    const warning = screen.getByText(/生きたまま持ち運ばない/);
+    expect(help).toHaveTextContent(/スコアが高くても/);
+    expect(info).toHaveAttribute("aria-controls", help.id);
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    expect(help).not.toBeVisible();
+    expect(warning).toBeVisible();
+    fireEvent.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(help).toBeVisible();
+    expect(warning).toBeVisible();
+    fireEvent.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    expect(help).not.toBeVisible();
+  });
+
+  it.each([
+    ["loading", "判定モデルを準備しています"],
+    ["classifying", "写真を判定しています"],
+    ["normal", "ヨツスジトラカミキリ"],
+  ])(
+    "renders the %s camera fixture without a device or model",
+    (name, text) => {
+      const getUserMedia = vi.fn();
+      installCamera(getUserMedia);
+      window.history.replaceState(
+        {},
+        "",
+        `/__dev/result?case=${name}&source=camera`,
+      );
+      render(<App />);
+
+      expect(screen.getByText(text)).toBeVisible();
+      expect(screen.getByRole("button", { name: "撮り直す" })).toBeVisible();
+      expect(getUserMedia).not.toHaveBeenCalled();
+      expect(mockedCreateClassifier).not.toHaveBeenCalled();
+    },
+  );
 
   it("renders the uncertain result fixture", () => {
     installCamera(vi.fn());
@@ -996,7 +1042,7 @@ describe("App", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: "甲虫を判定できませんでした" }),
+      screen.getByRole("heading", { name: "名前がわかりませんでした" }),
     ).toBeInTheDocument();
   });
 });

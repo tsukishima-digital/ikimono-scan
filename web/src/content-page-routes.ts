@@ -1,13 +1,7 @@
-export type ContentPageId =
-  | "home"
-  | "supported-species"
-  | "how-to"
-  | "changelog";
-
 export interface ContentPageRoute {
-  id: ContentPageId;
+  id: string;
   menuLabel: string;
-  paths: readonly string[];
+  paths: readonly [string, ...string[]];
   title: string;
   description: string;
 }
@@ -15,7 +9,7 @@ export interface ContentPageRoute {
 export const contentPageRoutes = [
   {
     id: "home",
-    menuLabel: "このサイトについて",
+    menuLabel: "ホーム",
     paths: ["/"],
     title: "写真で生き物の名前を判定｜生き物スキャン",
     description:
@@ -42,9 +36,12 @@ export const contentPageRoutes = [
     menuLabel: "更新情報",
     paths: ["/changelog", "/updates"],
     title: "更新情報｜生き物スキャン",
-    description: "生き物スキャンの対応種、判定機能、使い方に関する更新情報です。",
+    description:
+      "生き物スキャンの対応種、判定機能、使い方に関する更新情報です。",
   },
 ] as const satisfies readonly ContentPageRoute[];
+
+export type ContentPageId = (typeof contentPageRoutes)[number]["id"];
 
 export const contentPagePaths = contentPageRoutes.flatMap(({ paths }) => paths);
 

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { contentPagePaths } from "../src/content-page-routes";
+import { contentPagePaths, contentPageRoutes } from "../src/content-page-routes";
 
 const specimenPath = fileURLToPath(
   new URL(
@@ -198,8 +198,8 @@ test("scanner input modes stay inside the viewport on every screen size", async 
       });
 
       expect(viewportState.scrollHeight).toBe(viewportState.innerHeight);
-      expect(viewportState.bodyBackground).toBe("rgb(9, 16, 12)");
-      expect(viewportState.documentBackground).toBe("rgb(9, 16, 12)");
+      expect(viewportState.bodyBackground).toBe("rgb(0, 0, 0)");
+      expect(viewportState.documentBackground).toBe("rgb(0, 0, 0)");
 
       await page.evaluate(() => window.scrollTo(0, 100));
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -238,11 +238,8 @@ test("menu order and cursor make the current page unambiguous", async ({
 
   const menu = page.getByRole("navigation", { name: "メインナビゲーション" });
   await expect(menu.getByTestId("menu-link-label")).toHaveText([
-    "このサイトについて",
-    "判定できる生き物",
-    "使い方",
-    "更新情報",
-    "生物を判定する",
+    ...contentPageRoutes.map(({ menuLabel }) => menuLabel),
+    "生き物を調べる",
   ]);
 
   const current = menu.getByRole("link", { name: "判定できる生き物" });
@@ -310,7 +307,7 @@ test("Supported species is a browsable photo gallery with credits at the bottom"
       (list, creditElement) =>
         Boolean(
           list.compareDocumentPosition(creditElement) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
+            Node.DOCUMENT_POSITION_FOLLOWING,
         ),
       await credit.elementHandle(),
     ),
@@ -510,9 +507,9 @@ test("Mobile species photo sheet follows a downward drag, restores, and dismisse
   await expect
     .poll(() =>
       dialog.evaluate((element) =>
-        element.getAnimations().every(({ playState }) =>
-          ["finished", "idle"].includes(playState),
-        ),
+        element
+          .getAnimations()
+          .every(({ playState }) => ["finished", "idle"].includes(playState)),
       ),
     )
     .toBe(true);
@@ -526,8 +523,9 @@ test("Mobile species photo sheet follows a downward drag, restores, and dismisse
   await page.mouse.move(startX, startY + 110, { steps: 4 });
   await expect
     .poll(() =>
-      dialog.evaluate((element) =>
-        new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
+      dialog.evaluate(
+        (element) =>
+          new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
       ),
     )
     .toBeGreaterThan(90);
@@ -542,8 +540,9 @@ test("Mobile species photo sheet follows a downward drag, restores, and dismisse
   await expect(dialog).toBeVisible();
   await expect
     .poll(() =>
-      dialog.evaluate((element) =>
-        new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
+      dialog.evaluate(
+        (element) =>
+          new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
       ),
     )
     .toBeLessThan(1);
@@ -588,8 +587,9 @@ test("Desktop species photo lightbox does not become draggable", async ({
   await expect(dialog).toBeVisible();
   await expect
     .poll(() =>
-      dialog.evaluate((element) =>
-        new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
+      dialog.evaluate(
+        (element) =>
+          new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
       ),
     )
     .toBeLessThan(1);
@@ -597,6 +597,7 @@ test("Desktop species photo lightbox does not become draggable", async ({
 
 test("specimen examples load as decodable images", async ({ page }) => {
   await page.goto("/supported-species");
+  await page.getByText("判定できる生き物の例").click();
   await expectDecodedImages(
     page,
     page.getByRole("img", { name: /の観察写真$/ }),
@@ -749,12 +750,12 @@ test("visitors start the scanner deliberately from the public introduction", asy
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /見つけた生き物の、\s*名前を調べる/,
+      name: "写真をとって調べよう",
     }),
   ).toBeVisible();
   await expectNoAutomaticAccessibilityViolations(page);
 
-  const startButton = page.getByRole("link", { name: "生物を判定する" });
+  const startButton = page.getByRole("link", { name: "カメラを開く" });
   await startButton.focus();
   await page.keyboard.press("Enter");
 
@@ -859,4 +860,105 @@ test("the completed target result remains accessible in the production build", a
   ).toBeVisible();
   await expect(page.getByText("95.4")).toBeVisible();
   await expectNoAutomaticAccessibilityViolations(page);
+  const info = page.getByRole("button", { name: "判定スコアとは" });
+  const explanation = page.getByText(/スコアが高くても/);
+  await expect(explanation).toBeHidden();
+  await info.press("Enter");
+  await expect(explanation).toBeVisible();
+  await expectNoAutomaticAccessibilityViolations(page);
+  await info.press("Space");
+  await expect(explanation).toBeHidden();
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`results keep the crop clear and put the score below the name at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    for (const fixture of [
+      "target",
+      "long-name",
+      "uncertain",
+      "no-alternatives",
+    ]) {
+      await page.goto("/__dev/result?case=" + fixture);
+      const name = page.getByRole("heading", { level: 1 });
+      await expect(name).toBeVisible();
+      if (fixture === "target") {
+        const alternatives = page.getByRole("list", { name: "ほかの候補" });
+        await expect(alternatives.getByRole("listitem")).toHaveCount(2);
+        await expect(page.getByText("ほかの候補")).toHaveCount(0);
+        await expect(
+          page.getByText("ヒゲナガカミキリ", { exact: true }),
+        ).toBeVisible();
+        const notice = page.getByRole("region", { name: "取り扱いの注意" });
+        const message = notice.getByRole("heading");
+        const reason = notice.getByText(/特定外来生物の可能性/);
+        const link = notice.getByRole("link");
+        const layout = async (item: Locator) =>
+          item.evaluate((el) => ({
+            left: el.getBoundingClientRect().x,
+            top: el.getBoundingClientRect().y,
+            size: parseFloat(getComputedStyle(el).fontSize),
+          }));
+        const [first, second, last] = await Promise.all(
+          [message, reason, link].map(layout),
+        );
+        expect(first.left).toBe(second.left);
+        expect(first.left).toBe(last.left);
+        expect(first.top).toBeLessThan(second.top);
+        expect(second.top).toBeLessThan(last.top);
+        expect(first.size).toBeGreaterThan(second.size);
+        expect(first.size).toBeGreaterThan(last.size);
+      }
+      const photo = await page
+        .getByTestId("scanner-crop-preview")
+        .boundingBox();
+      const title = await name.boundingBox();
+      if (width <= 390) expect(photo!.y + photo!.height).toBeLessThan(title!.y);
+      else expect(photo!.x + photo!.width).toBeLessThan(title!.x);
+      const score = page.getByText("判定スコア", { exact: true });
+      if (fixture === "uncertain") await expect(score).toHaveCount(0);
+      else {
+        expect((await score.boundingBox())!.y).toBeGreaterThan(
+          title!.y + title!.height,
+        );
+        if (width === 390) {
+          expect(
+            await name.evaluate(
+              (e) =>
+                e.clientHeight / parseFloat(getComputedStyle(e).lineHeight),
+            ),
+          ).toBeLessThan(1.1);
+        }
+      }
+      if (fixture === "no-alternatives")
+        await expect(
+          page.getByRole("list", { name: "ほかの候補" }),
+        ).toHaveCount(0);
+      const reset = page.getByRole("button", { name: "選び直す" });
+      if (width === 390) {
+        await expect(reset).toBeInViewport({ ratio: 1 });
+        await expect(
+          page.getByRole("button", { name: "カメラを開く" }),
+        ).toBeInViewport({ ratio: 1 });
+      }
+      if (fixture === "target" || fixture === "long-name") {
+        const info = page.getByRole("button", { name: "判定スコアとは" });
+        const before = await info.boundingBox();
+        expect(before!.width).toBeGreaterThanOrEqual(44);
+        expect(before!.height).toBeGreaterThanOrEqual(44);
+        await info.click();
+        await expect(page.getByText(/スコアが高くても/)).toBeVisible();
+        expect((await info.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+        await info.click();
+        await expect(page.getByText(/スコアが高くても/)).toBeHidden();
+      }
+      await reset.scrollIntoViewIfNeeded();
+      await expect(reset).toBeInViewport();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    }
+  });
+}

@@ -10,7 +10,7 @@ tasks:
     desc: Start the web app and print model-free result fixture URLs
     dir: web
     cmds:
-      - echo "Result fixtures /__dev/result?case=target|uncertain|no-alternatives|long-name"
+      - echo "Result fixtures /__dev/result?case=normal|target|uncertain|no-alternatives|long-name|loading|classifying"
       - npm run dev -- --host 127.0.0.1 --port {{.PORT | default "5175"}}
 
   dev:mobile:
@@ -74,6 +74,14 @@ tasks:
     dir: web
     cmds:
       - npm run e2e
+
+  ui:screenshots:
+    desc: Capture mobile and desktop PNGs and a standalone HTML gallery (optional LABEL)
+    dir: web
+    env:
+      SCREENSHOT_LABEL: '{{.LABEL | default "latest"}}'
+    cmds:
+      - npm run screenshots
 
   ui:e2e:heic:
     desc: Run the HEIC preprocessing contract on macOS WebKit

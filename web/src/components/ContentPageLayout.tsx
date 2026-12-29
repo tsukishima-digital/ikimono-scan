@@ -1,57 +1,58 @@
 import type { ReactNode } from "react";
 
 import type { ContentPageId } from "../content-page-routes";
+import externalLinks from "../content/external-links.json";
+import { AppLink } from "./AppLink";
 import { contentPageFrameClassName } from "./content-page-frame";
 import { SiteHeader } from "./SiteHeader";
 
 interface ContentPageLayoutProps {
   children: ReactNode;
   currentPage: ContentPageId;
+  title?: string;
   description?: ReactNode;
-  eyebrow: string;
-  title: ReactNode;
 }
 
 export function ContentPageLayout({
   children,
   currentPage,
   description,
-  eyebrow,
   title,
 }: ContentPageLayoutProps) {
   return (
-    <div
-      className="min-h-dvh bg-paper text-ink"
-      data-testid="content-page-layout"
-    >
+    <div className="flex min-h-dvh flex-col" data-testid="content-page-layout">
       <SiteHeader currentPage={currentPage} contentFrame />
       <main
-        className={`${contentPageFrameClassName} pt-[78px] max-[720px]:pt-[68px]`}
+        className={`${contentPageFrameClassName} flex flex-1 flex-col pt-[78px] max-[720px]:pt-[68px]`}
         data-testid="content-page-frame"
       >
-        <header
-          className="grid grid-cols-1 gap-y-6 py-[92px] pb-16 max-[720px]:py-16 max-[720px]:pb-[58px]"
-          data-testid="page-hero"
-        >
-          <p className="m-0 text-[11px] font-[850] tracking-[0.17em] text-brand uppercase">
-            {eyebrow}
-          </p>
-          <h1 className="m-0 max-w-[900px] font-mincho text-[clamp(48px,7vw,72px)] leading-[1.07] font-[550] tracking-[-0.06em] max-[720px]:text-[clamp(36px,11vw,48px)]">
-            {title}
-          </h1>
-          {description && (
-            <p className="m-0 max-w-[680px] text-base leading-[1.9] text-muted">
-              {description}
-            </p>
-          )}
-        </header>
+        {title && (
+          <header
+            className="pt-10 pb-7 max-[720px]:pt-5 max-[720px]:pb-5"
+            data-testid="page-hero"
+          >
+            <h1 className="page-title">{title}</h1>
+            {description && (
+              <p className="mt-3 text-sm leading-6 text-muted">{description}</p>
+            )}
+          </header>
+        )}
         {children}
       </main>
       <footer
-        className={`${contentPageFrameClassName} flex min-h-[100px] items-center border-t border-line text-xs text-muted`}
+        className={`${contentPageFrameClassName} flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-6 text-xs text-muted [&_a:hover]:underline`}
         data-testid="content-page-frame"
       >
-        生き物スキャン
+        <AppLink href="/how-to">使い方</AppLink>
+        <AppLink href="/changelog">更新情報</AppLink>
+        <a
+          className="ml-auto"
+          href={externalLinks.githubRepository}
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
       </footer>
     </div>
   );

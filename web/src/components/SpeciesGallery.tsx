@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { speciesPhotos, type SpeciesPhoto } from "../content/species-photos";
 import type { ModelClass } from "../inference/types";
 import { shouldDismissPhotoSheet } from "../photo-sheet-motion";
+import { Icon } from "./Icon";
 
 const GALLERY_BATCH_SIZE = 24;
 
@@ -24,7 +25,9 @@ interface DragSample {
 const MOBILE_SHEET_MEDIA = "(max-width: 620px)";
 
 function matchesMedia(query: string) {
-  return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+  return (
+    typeof window.matchMedia === "function" && window.matchMedia(query).matches
+  );
 }
 
 function normalizeSearchText(value: string) {
@@ -123,10 +126,10 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
   return (
     <>
       <div className="relative" data-testid="species-gallery">
-        <p className="mt-8 mb-0 text-sm font-bold" id="species-search-label">
+        <p className="sr-only" id="species-search-label">
           生き物を検索
         </p>
-        <div className="sticky top-[78px] z-20 -mx-2 mt-1 max-w-[696px] bg-paper/88 px-2 py-2 backdrop-blur-[18px] backdrop-saturate-150 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-paper/40 after:to-transparent after:content-[''] max-[720px]:top-[68px] [@media(prefers-contrast:more)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none">
+        <div className="sticky top-[78px] z-20 -mx-2 max-w-[696px] bg-paper/88 px-2 py-2 backdrop-blur-[18px] backdrop-saturate-150 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-paper/40 after:to-transparent after:content-[''] max-[720px]:top-[68px] [@media(prefers-contrast:more)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none">
           <div
             className="relative max-w-[680px]"
             onBlur={(event) => {
@@ -135,8 +138,11 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
               }
             }}
           >
+            <span className="pointer-events-none absolute top-4 left-4 text-muted">
+              <Icon name="search" size={20} />
+            </span>
             <input
-              className="h-14 w-full rounded-[16px] border border-line bg-card px-5 text-base shadow-[0_8px_22px_rgb(20_38_26/7%)] outline-none transition-shadow focus:border-brand focus:ring-3 focus:ring-lime"
+              className="h-13 w-full rounded-xl border border-line bg-card pr-5 pl-12 text-base outline-none transition-shadow focus:border-ink focus:ring-1 focus:ring-ink"
               type="search"
               value={query}
               onChange={(event) => {
@@ -150,7 +156,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
                   revealSpecies(suggestions[0]);
                 }
               }}
-              placeholder="和名または学名"
+              placeholder="和名・学名で検索"
               autoComplete="off"
               role="combobox"
               aria-autocomplete="list"
@@ -159,7 +165,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
               aria-labelledby="species-search-label"
             />
             {showSuggestions && normalizedQuery && (
-              <div className="absolute z-10 mt-2 w-full overflow-hidden rounded-[16px] border border-line bg-card shadow-[0_18px_42px_rgb(20_38_26/16%)]">
+              <div className="absolute z-10 mt-2 w-full overflow-hidden rounded-[16px] border border-line bg-card shadow-[0_18px_42px_rgb(0_0_0/16%)]">
                 {suggestions.length > 0 ? (
                   <ul
                     id="species-search-suggestions"
@@ -169,7 +175,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
                     {suggestions.map((target) => (
                       <li key={target.id}>
                         <button
-                          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 rounded-[11px] border-0 bg-transparent px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-[#e8edde] active:bg-[#dce5d2] focus-visible:outline-3 focus-visible:outline-lime"
+                          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 rounded-[11px] border-0 bg-transparent px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-ink/5 active:bg-ink/10 focus-visible:outline-3 focus-visible:outline-ink"
                           type="button"
                           onPointerDown={(event) => {
                             event.preventDefault();
@@ -206,7 +212,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
               <li
                 className={`min-w-0 scroll-mt-28 rounded-[20px] outline-offset-4 transition-[outline-color,box-shadow] duration-200 ${
                   highlightedId === target.id
-                    ? "outline-3 outline-lime shadow-[0_14px_36px_rgb(20_76_43/18%)]"
+                    ? "outline-3 outline-apple shadow-[0_14px_36px_rgb(0_0_0/18%)]"
                     : "outline-3 outline-transparent"
                 }`}
                 id={`species-${target.id}`}
@@ -215,13 +221,13 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
               >
                 {photo ? (
                   <button
-                    className="group block size-full cursor-zoom-in overflow-hidden rounded-[18px] border-0 bg-card p-0 text-left text-ink shadow-[0_10px_30px_rgb(20_38_26/9%)] transition-[transform,box-shadow] duration-100 ease-out hover:-translate-y-0.5 hover:shadow-[0_15px_34px_rgb(20_38_26/13%)] active:scale-[0.985] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-lime"
+                    className="group block size-full cursor-zoom-in overflow-hidden rounded-xl border-0 bg-card p-0 text-left text-ink ring-1 ring-line transition-[transform,box-shadow] duration-100 ease-out hover:-translate-y-0.5 hover:shadow-[0_15px_34px_rgb(0_0_0/13%)] active:scale-[0.985] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink"
                     type="button"
                     aria-label={`${name}の写真を拡大`}
                     onClick={(event) => openPhoto(event, target, photo)}
                   >
                     <img
-                      className="aspect-[4/3] w-full bg-[#dfe5d8] object-cover transition-transform duration-200 ease-out group-hover:scale-[1.025]"
+                      className="aspect-[4/3] w-full bg-ink/5 object-cover transition-transform duration-200 ease-out group-hover:scale-[1.025]"
                       src={photo.photoUrl}
                       alt={`${name}の写真`}
                       width={photo.width}
@@ -232,8 +238,8 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
                     <SpeciesCardCaption species={target} />
                   </button>
                 ) : (
-                  <div className="overflow-hidden rounded-[18px] bg-card shadow-[0_10px_30px_rgb(20_38_26/9%)]">
-                    <div className="grid aspect-[4/3] place-items-center bg-[radial-gradient(circle_at_35%_30%,#d8ef70_0,#dce7c9_32%,#b9c9ae_100%)] text-[11px] font-bold text-brand/65">
+                  <div className="overflow-hidden rounded-xl bg-card ring-1 ring-line">
+                    <div className="grid aspect-[4/3] place-items-center bg-ink/5 text-[11px] font-bold text-muted">
                       写真なし
                     </div>
                     <SpeciesCardCaption species={target} />
@@ -247,7 +253,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
         {visibleCount < species.length && (
           <div className="mt-10 flex justify-center">
             <button
-              className="how-to-action"
+              className="action secondary"
               type="button"
               onClick={() =>
                 setVisibleCount((count) => count + GALLERY_BATCH_SIZE)
@@ -268,7 +274,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
 
 function SpeciesCardCaption({ species }: { species: ModelClass }) {
   return (
-    <span className="block min-h-[92px] px-4 py-3.5 max-[620px]:min-h-[98px] max-[620px]:px-3">
+    <span className="block min-h-[78px] px-3 py-3 max-[620px]:min-h-[86px]">
       <strong
         className="line-clamp-2 text-[14px] leading-[1.55] max-[620px]:text-[13px]"
         data-testid="species-card-common-name"
@@ -541,7 +547,7 @@ function PhotoDialog({
         ref={dialog}
       >
         <button
-          className="absolute top-3 right-3 z-10 grid size-11 cursor-pointer place-items-center rounded-full border border-white/25 bg-ink/72 text-xl text-white backdrop-blur-lg transition-transform duration-100 active:scale-[0.94] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-lime"
+          className="absolute top-3 right-3 z-10 grid size-11 cursor-pointer place-items-center rounded-full border border-white/25 bg-ink/72 text-xl text-white backdrop-blur-lg transition-transform duration-100 active:scale-[0.94] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
           type="button"
           aria-label="閉じる"
           onClick={() => dismissWithMotion()}
@@ -550,7 +556,7 @@ function PhotoDialog({
           <span aria-hidden="true">×</span>
         </button>
         <div
-          className="photo-lightbox-drag-surface relative min-h-0 overflow-hidden bg-[#101813]"
+          className="photo-lightbox-drag-surface relative min-h-0 overflow-hidden bg-ink"
           data-testid="species-photo-stage"
           onPointerCancel={(event) => finishDrag(event, true)}
           onPointerDown={handlePointerDown}
@@ -576,7 +582,7 @@ function PhotoDialog({
           data-testid="species-photo-information"
         >
           <h3
-            className="m-0 font-mincho text-[clamp(25px,4vw,34px)] font-semibold tracking-[-0.04em]"
+            className="m-0 text-[clamp(25px,4vw,34px)] font-semibold tracking-[-0.04em]"
             id="species-photo-title"
           >
             {name}
