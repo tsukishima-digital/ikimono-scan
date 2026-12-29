@@ -180,7 +180,7 @@ function Prediction({ result }: { result: ClassificationResult }) {
   const alternatives = visibleAlternativePredictions(result.predictions);
   return (
     <>
-      <h1 className="text-[clamp(20px,7.2cqi,34px)] leading-snug font-bold tracking-tight text-balance wrap-anywhere">
+      <h1 className="text-[clamp(20px,7cqi,34px)] leading-snug font-bold tracking-tight text-balance wrap-anywhere">
         {commonName || scientificName}
       </h1>
       {commonName && (
