@@ -178,9 +178,16 @@ function Prediction({ result }: { result: ClassificationResult }) {
 
   const { commonName, scientificName } = first.classInfo;
   const alternatives = visibleAlternativePredictions(result.predictions);
+  // Leave room for font rounding on phones, including 15-character names.
+  const nameSize =
+    commonName && commonName.length >= 14
+      ? "text-[clamp(20px,6.5cqi,34px)]"
+      : "text-[clamp(20px,7.2cqi,34px)]";
   return (
     <>
-      <h1 className="text-[clamp(20px,7cqi,34px)] leading-snug font-bold tracking-tight text-balance wrap-anywhere">
+      <h1
+        className={`${nameSize} leading-snug font-bold tracking-tight text-balance wrap-anywhere`}
+      >
         {commonName || scientificName}
       </h1>
       {commonName && (
