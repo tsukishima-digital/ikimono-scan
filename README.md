@@ -59,6 +59,36 @@ task hooks:install
 uv run pre-commit run --all-files
 ```
 
-pre-commitではRuff、ESLint、Terraformのフォーマットと構成検証を実行します。pre-pushでは変更範囲に応じてPythonテスト、Webテスト、TypeScript型検査、Terraform検証を実行します。
+pre-commitではRuff、ESLint、画面の撮影漏れチェック、Terraformのフォーマットと構成検証を実行します。pre-pushでは変更範囲に応じてPythonテスト、Webテスト、TypeScript型検査、Terraform検証を実行します。
 
 Cloudflareのリソース定義は `infra/` に置きます。本番操作は、確認文字列を要求する手動workflowから実行します。通常のmainへのpushやPRのマージではデプロイしません。
+
+### 画面をまとめて確認する
+
+Webアプリの依存関係をインストールしたら、リポジトリのルートで実行します。
+
+```console
+task ui:screenshots
+```
+
+スマホ幅（390 × 844）とPC幅（1440 × 900）の画面をChromiumで撮影します。
+`artifacts/ui-screenshots/latest/index.html` をブラウザで開くと、画面の種類や表示サイズを切り替えて確認できます。
+画像はHTMLに埋め込まれているので、この1ファイルだけでもオフラインで閲覧できます。
+個別のPNGは同じフォルダの `mobile/` と `desktop/` に保存されます。
+
+変更前の画面を残すには `task ui:screenshots LABEL=before` を実行します。
+`latest/` の代わりに `before/` に保存されます。同じ名前で再実行するとその一覧を更新します。出力はGitの管理対象外です。
+
+初回はPlaywright用のChromiumを取得します。撮影中だけローカルサーバーが起動するので、`task dev` は不要です。
+撮影には同梱の写真と仮想カメラ、判定には固定のサンプルを使います。実機のカメラやモデルのダウンロードは不要です。
+
+### 画面を追加するとき
+
+- 通常ページは [ルート定義](web/src/content-page-routes.ts) と [App.tsx](web/src/App.tsx) に追加します。各ページの先頭のURLを自動で撮影します。別名のURLや同一ページ内のリンクはまとめます。
+- [判定サンプル](web/src/pages/result-fixtures.ts) と生き物一覧の折りたたみ欄は、追加した分も自動で撮影します。
+- ダイアログやタブなど、操作で開く画面には [撮影手順](web/screenshots/scenes.ts) を追加し、[対応表](web/screenshots/coverage.ts) に撮影IDを登録します。例えば写真の拡大は `photo-detail` です。
+
+`task hooks:install` でフックを設定すると、UIの変更をコミットする前に、登録漏れのページやリンク、ダイアログ、タブ、開閉ボタンなどをブラウザなしでチェックします。
+単独で確認するには `npm --prefix web run screenshots:check` を実行します。
+`task ui:screenshots` では同じチェックに加えて、実際に表示された内部リンクと撮影結果をサイズごとに照合します。
+URLや要素の役割に表れない独自の表示切り替えは自動検出できないため、追加時に画面一覧を確認してください。

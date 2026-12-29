@@ -1,72 +1,50 @@
 import { AppLink } from "../components/AppLink";
 import { ContentPageLayout } from "../components/ContentPageLayout";
-import externalLinks from "../content/external-links.json";
+import { Icon } from "../components/Icon";
+import { photoGuideExample } from "../content/specimen-gallery";
 
 export function HomePage() {
   return (
-    <ContentPageLayout
-      currentPage="home"
-      description="見つけた生き物を写真に撮ると、名前の候補を調べられます。"
-      eyebrow="IKIMONO SCAN"
-      title={
-        <span className="block text-[clamp(40px,6vw,64px)] max-[720px]:text-[clamp(34px,9.5vw,40px)]">
-          見つけた生き物の、
-          <br />
-          名前を調べる
-        </span>
-      }
-    >
+    <ContentPageLayout currentPage="home">
       <section
-        className="border-t border-line py-16 max-[720px]:py-12"
-        aria-label="生き物スキャンについて"
+        className="scan-layout my-auto"
+        aria-labelledby="home-title"
+        data-testid="page-hero"
       >
-        <div className="max-w-[680px] text-[15px] leading-[1.95] text-muted">
-          <p className="m-0">
-            現在は、日本で観察された甲虫422種に対応しています。対応範囲は、甲虫に限らず段階的に広げていきます。
-          </p>
-          <AppLink
-            className="mt-8 inline-flex min-h-14 items-center justify-center rounded-full bg-brand-dark px-8 text-[16px] font-extrabold text-white no-underline shadow-[0_14px_32px_rgb(18_64_39/20%)] transition-[background,transform] duration-100 ease-out hover:bg-brand active:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-lime max-[520px]:w-full"
-            href="/scan"
-          >
-            生物を判定する
-          </AppLink>
+        <div className="relative">
+          <img
+            className="h-[clamp(180px,38svh,480px)] max-h-[96vw] w-full rounded-2xl object-cover"
+            src={photoGuideExample.photoUrl}
+            alt={photoGuideExample.commonName}
+          />
+          <div className="viewfinder" aria-hidden="true" />
         </div>
-      </section>
-
-      <section
-        className="grid grid-cols-2 gap-4 border-t border-line py-16 max-[680px]:grid-cols-1 max-[680px]:py-12"
-        aria-label="生き物スキャンの特徴"
-      >
-        <article className="rounded-[22px] bg-card p-7 shadow-[0_12px_36px_rgb(20_38_26/8%)]">
-          <p className="m-0 text-[11px] font-[850] tracking-[0.14em] text-brand uppercase">
-            PRIVATE
-          </p>
-          <h2 className="mt-4 mb-0 font-mincho text-[28px] font-semibold tracking-[-0.035em]">
-            写真は端末内で判定
-          </h2>
-          <p className="mt-4 mb-0 text-sm leading-[1.85] text-muted">
-            写真の判定処理は端末内で完結し、画像データを外部へ送信しません。必要なデータの読み込み後は、ページを開いている間なら、電波の届かない場所でも判定できます。
-          </p>
-        </article>
-        <article className="rounded-[22px] bg-card p-7 shadow-[0_12px_36px_rgb(20_38_26/8%)]">
-          <p className="m-0 text-[11px] font-[850] tracking-[0.14em] text-brand uppercase">
-            OPEN
-          </p>
-          <h2 className="mt-4 mb-0 font-mincho text-[28px] font-semibold tracking-[-0.035em]">
-            実装をオープンソースで公開
-          </h2>
-          <p className="mt-4 mb-0 text-sm leading-[1.85] text-muted">
-            ソースコードはGitHubで公開しています。
-          </p>
-          <a
-            className="mt-5 inline-flex text-sm font-bold text-brand underline-offset-4 hover:underline focus-visible:underline"
-            href={externalLinks.githubRepository}
-            target="_blank"
-            rel="noreferrer"
+        <div className="text-center min-[801px]:text-left">
+          <h1 className="page-title" id="home-title">
+            写真をとって調べよう
+          </h1>
+          <AppLink
+            className="mt-3 inline-flex items-center gap-1 text-sm hover:underline"
+            href="/supported-species"
           >
-            GitHubを見る <span aria-hidden="true">↗</span>
-          </a>
-        </article>
+            日本で見られる甲虫422種に対応
+            <Icon name="next" size={16} />
+          </AppLink>
+          <div className="mt-7 grid gap-3 min-[801px]:mt-10">
+            <AppLink className="action" href="/scan">
+              <Icon name="camera" />
+              カメラを開く
+            </AppLink>
+            <AppLink className="action secondary" href="/scan?mode=photo">
+              <Icon name="photo" />
+              写真を選ぶ
+            </AppLink>
+          </div>
+          <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-muted">
+            <Icon name="lock" size={14} />
+            写真は外に送らず、この端末で調べます
+          </p>
+        </div>
       </section>
     </ContentPageLayout>
   );

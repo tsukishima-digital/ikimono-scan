@@ -1,17 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #15231a;
-  --color-muted: #687169;
-  --color-muted-strong: #5f695f;
-  --color-paper: #f2f4e9;
-  --color-card: #fcfdf7;
-  --color-line: #d2d8ce;
-  --color-brand: #22623d;
-  --color-brand-dark: #103b25;
-  --color-lime: #d8ef70;
-  --color-danger: #ad3c2a;
-  --font-mincho: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  --color-ink: #000;
+  --color-paper: #fff;
+  --color-card: var(--color-paper);
+  --color-muted: #606060;
+  --color-line: #dedede;
+  --color-apple: #b6eb2e;
+  --color-caution: #f15b55;
+  --color-caution-text: #db554f;
   --animate-materialize: materialize 260ms cubic-bezier(0.2, 0.85, 0.25, 1);
 
   @keyframes materialize {
@@ -27,7 +24,8 @@
     min-width: 320px;
     color: var(--color-ink);
     background: var(--color-paper);
-    font-family: "Hiragino Sans", "Yu Gothic", "YuGothic", system-ui, sans-serif;
+    font-family:
+      "Hiragino Sans", "Yu Gothic", "YuGothic", system-ui, sans-serif;
     font-synthesis: none;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
@@ -44,7 +42,7 @@
     height: 100dvh;
     overflow: hidden;
     overscroll-behavior: none;
-    background: #09100c;
+    background: var(--color-ink);
   }
 
   button,
@@ -64,44 +62,125 @@
 }
 
 @layer components {
-  .how-to-action {
+  .page-title {
+    font-size: clamp(25px, 4vw, 38px);
+    line-height: 1.4;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  .scan-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 90px);
+    align-items: center;
+    padding-block: 36px 52px;
+    width: 100%;
+  }
+
+  .viewfinder {
+    position: absolute;
+    inset: 0;
+    height: 80%;
+    margin: auto;
+    aspect-ratio: 1;
+    max-height: 100%;
+    max-width: 100%;
+    border: 2px solid white;
+    border-radius: 13px;
+    mask:
+      linear-gradient(
+        to right,
+        #000 22px,
+        transparent 22px calc(100% - 22px),
+        #000 0
+      ),
+      linear-gradient(
+        to bottom,
+        #000 22px,
+        transparent 22px calc(100% - 22px),
+        #000 0
+      );
+    mask-composite: intersect;
+  }
+
+  .action {
     display: inline-flex;
-    min-width: 11.25rem;
-    min-height: 3.5rem;
-    cursor: pointer;
+    min-height: 56px;
     align-items: center;
     justify-content: center;
+    gap: 0.65rem;
     white-space: nowrap;
+    cursor: pointer;
     border: 0;
-    border-radius: 9999px;
-    padding-inline: 2rem;
-    background: var(--color-brand-dark);
-    color: white;
-    font-size: 0.9375rem;
-    font-weight: 800;
-    box-shadow: 0 14px 32px rgb(18 64 39 / 18%);
+    border-radius: 14px;
+    padding: 0 1.5rem;
+    background: var(--color-apple);
+    color: var(--color-ink);
+    font-size: 1rem;
+    font-weight: 700;
     transition:
-      background 100ms ease-out,
-      transform 100ms ease-out;
+      box-shadow 120ms ease-out,
+      transform 120ms ease-out;
   }
 
-  .how-to-action:hover {
-    background: var(--color-brand);
+  .action.secondary {
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1px var(--color-muted);
   }
-
-  .how-to-action:active {
-    transform: scale(0.97);
+  .action:hover {
+    box-shadow: inset 0 0 0 2px var(--color-ink);
   }
-
-  .how-to-action:focus-visible {
-    outline: 3px solid var(--color-lime);
+  .action:active {
+    transform: scale(0.98);
+  }
+  .action:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 3px solid currentColor;
     outline-offset: 3px;
   }
-
-  @media (width <= 620px) {
-    .how-to-action {
-      width: 100%;
-      min-width: 0;
+  .result-actions .action {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+    font-size: clamp(14px, 4.5cqi, 16px);
+  }
+  /* Keep the photo and the info button in place when the score help opens. */
+  @media (width > 800px) {
+    .result-layout {
+      align-items: start;
+      padding-top: clamp(36px, 15svh, 180px);
+    }
+    .result-layout > div {
+      padding-top: 2rem;
+    }
+  }
+  @media (width <= 800px) {
+    .scan-layout {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 480px;
+      margin-inline: auto;
+      gap: 24px;
+      padding-block: 10px 32px;
+    }
+    .result-layout {
+      gap: 20px;
+      padding-bottom: 12px;
+    }
+    .result-layout > figure {
+      max-width: min(42svh, 420px);
+    }
+    @media (height <= 700px) {
+      .result-layout {
+        gap: 14px;
+      }
+      .result-layout > figure {
+        max-width: 35svh;
+      }
+    }
+    .page-title {
+      font-size: clamp(24px, 7.2vw, 32px);
     }
   }
 }

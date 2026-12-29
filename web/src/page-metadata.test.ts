@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { contentPageRoutes } from "./content-page-routes";
 import { applyPageMetadata, metadataForPath } from "./page-metadata";
 
 describe("page metadata", () => {
   it("gives each public content page a distinct indexable title", () => {
-    const paths = ["/", "/supported-species", "/how-to", "/changelog"];
+    const paths = contentPageRoutes.map(({ paths }) => paths[0]);
     const pages = paths.map(metadataForPath);
 
     expect(new Set(pages.map(({ title }) => title)).size).toBe(paths.length);

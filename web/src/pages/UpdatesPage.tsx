@@ -2,32 +2,27 @@ import { ContentPageLayout } from "../components/ContentPageLayout";
 
 export function UpdatesPage() {
   return (
-    <ContentPageLayout
-      currentPage="changelog"
-      eyebrow="CHANGELOG"
-      title="Changelog"
-    >
-      <ol className="m-0 list-none p-0 pb-[120px]">
-        <li className="grid grid-cols-[220px_minmax(0,1fr)] gap-8 border-t border-line py-[46px] max-[720px]:grid-cols-1 max-[720px]:gap-[22px]">
-          <div className="flex flex-col gap-2">
-            <strong className="text-lg text-brand">v0.1.0</strong>
-            <time className="text-xs text-muted" dateTime="2026-08">
-              2026年8月
-            </time>
-          </div>
-          <div>
-            <h2 className="m-0 font-mincho text-3xl">甲虫分類機能の実装</h2>
-            <ul className="mt-5 list-disc pl-[1.4em] leading-8 text-muted">
-              <li>カメラ撮影と端末内写真からの甲虫判定</li>
-              <li>日本で観察された甲虫422種への対応</li>
-              <li>クビアカツヤカミキリの特定外来生物表示</li>
-              <li>
-                判定モデル読込後のオフライン判定（ページを開いている間）
-              </li>
-            </ul>
-          </div>
-        </li>
-      </ol>
+    <ContentPageLayout currentPage="changelog" title="更新情報">
+      <article className="grid gap-5 border-t border-line py-8 md:grid-cols-[200px_1fr]">
+        <time className="text-sm text-muted" dateTime="2026-12">
+          2026年12月
+        </time>
+        <h2 className="text-xl font-bold">画面を見やすくしました</h2>
+      </article>
+      <article className="grid gap-5 border-t border-line py-8 md:grid-cols-[200px_1fr]">
+        <div className="flex items-baseline gap-3 text-sm text-muted">
+          <time dateTime="2026-08">2026年8月</time>
+          <span>v0.1.0</span>
+        </div>
+        <div>
+          <h2 className="text-xl font-bold">甲虫422種に対応しました</h2>
+          <p className="mt-4 max-w-xl text-sm leading-7">
+            写真で生き物の名前を調べられます。
+            <br />
+            一度判定すると、その画面を閉じるまでオフラインでも使えます。
+          </p>
+        </div>
+      </article>
     </ContentPageLayout>
   );
 }

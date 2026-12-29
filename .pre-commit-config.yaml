@@ -30,6 +30,13 @@ repos:
         files: ^web/.*\.[cm]?[jt]sx?$
         pass_filenames: false
         stages: [pre-commit]
+      - id: screenshot-coverage
+        name: Check UI screenshot coverage
+        entry: npm --prefix web run screenshots:check
+        language: system
+        files: ^web/(src/|screenshots/|package\.json|vitest\.config\.ts)
+        pass_filenames: false
+        stages: [pre-commit]
       - id: terraform-fmt
         name: terraform fmt
         entry: terraform fmt
