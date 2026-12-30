@@ -254,6 +254,11 @@ tasks:
         digest=$(python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest())' "$manifest")
         gh workflow run upload-model.yml --ref main --field version="$version" --field manifest_sha256="$digest"
 
+  model:check-upload:
+    desc: Check the staged R2 bytes against the tracked manifest without writing
+    cmds:
+      - python scripts/publish_model.py --check-upload
+
   model:smoke:
     desc: Verify the public model against the tracked manifest
     cmds:

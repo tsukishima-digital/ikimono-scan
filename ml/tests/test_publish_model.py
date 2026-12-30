@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import publish_model
 from scripts.publish_model import ModelPublisher
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
@@ -44,6 +45,29 @@ class FakeRemote:
     def download_sha256(self, key: str) -> str:
         self.checked_keys.append(key)
         return hashlib.sha256(self.downloaded).hexdigest()
+
+
+def test_deploy_check_only_reads_the_tracked_object(tmp_path: Path, monkeypatch):
+    manifest, model = _bundle(tmp_path)
+    before = manifest.read_bytes()
+    remote = FakeRemote()
+    monkeypatch.setattr(publish_model, "WranglerR2Remote", lambda bucket: remote)
+    monkeypatch.setattr(
+        sys, "argv", ["publish_model.py", "--check-upload", "--tracked-manifest", str(manifest)]
+    )
+
+    assert publish_model.main() == 0
+    assert remote.checked_keys == [model.name]
+    assert not remote.uploads
+    assert manifest.read_bytes() == before
+
+
+def test_deploy_check_rejects_a_different_object(tmp_path: Path):
+    manifest, _ = _bundle(tmp_path)
+    remote = FakeRemote(downloaded=b"different model")
+    with pytest.raises(ValueError, match="remote model SHA-256"):
+        ModelPublisher(remote=remote).check_uploaded(json.loads(manifest.read_text()))
+    assert not remote.uploads
 
 
 def test_uploads_verified_model_then_promotes_manifest(tmp_path: Path):

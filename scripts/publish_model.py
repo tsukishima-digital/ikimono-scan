@@ -71,6 +71,12 @@ class ModelPublisher:
     def __init__(self, *, remote: ModelRemote) -> None:
         self.remote = remote
 
+    def check_uploaded(self, manifest: dict) -> None:
+        """Read the versioned object without requiring an active production website."""
+        key = model_filename(manifest)
+        if self.remote.download_sha256(key) != manifest["sha256"].lower():
+            raise ValueError(f"The remote model SHA-256 differs for {key}. Use a new version.")
+
     def publish(
         self,
         *,
@@ -86,8 +92,7 @@ class ModelPublisher:
 
         digest = manifest["sha256"].lower()
         self.remote.upload_if_missing(model_path, digest)
-        if self.remote.download_sha256(model_path.name) != digest:
-            raise ValueError("The remote model SHA-256 differs. Use a new version.")
+        self.check_uploaded(manifest)
 
         # Publish only the verified mapping, even if the bundle changes during upload.
         tracked_manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,17 +112,27 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Upload a verified ONNX model and stage its manifest for deployment."
     )
-    parser.add_argument("--bundle-dir", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--bundle-dir", type=Path)
+    mode.add_argument(
+        "--check-upload",
+        action="store_true",
+        help="Only check that R2 contains the exact bytes referenced by the tracked manifest.",
+    )
     parser.add_argument("--bucket", default=DEFAULT_BUCKET)
     parser.add_argument("--tracked-manifest", type=Path, default=DEFAULT_TRACKED_MANIFEST)
     args = parser.parse_args()
 
+    publisher = ModelPublisher(remote=WranglerR2Remote(bucket=args.bucket))
+    if args.check_upload:
+        manifest = json.loads(args.tracked_manifest.read_text(encoding="utf-8"))
+        publisher.check_uploaded(manifest)
+        print(f"Verified R2 object {model_filename(manifest)}")
+        return 0
+
     manifest_path = args.bundle_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     model_path = manifest_path.parent / model_filename(manifest)
-    publisher = ModelPublisher(
-        remote=WranglerR2Remote(bucket=args.bucket),
-    )
     publisher.publish(
         manifest_path=manifest_path,
         model_path=model_path,

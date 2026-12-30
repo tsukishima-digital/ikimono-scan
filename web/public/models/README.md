@@ -24,7 +24,8 @@ ikimono-scan-ml refresh-taxonomy-ja \
 2. 配信する `species-vX.Y.Z.onnx` と `manifest.json` の組を確認し、公開条件、クラス順、端末での挙動を確認します。R2に置いた時点で版付きURLを知っている人は取得できます。
 3. Wranglerでログインした環境では `task model:upload BUNDLE_DIR=artifacts/models/vX.Y.Z` を実行します。WranglerのリモートバインディングでR2に条件付きで書き込み、別途R2から読み直します。新規作成できる権限に加え、WorkersプレビューとR2の読み取り権限が必要です。
 4. 同じファイルを再送しても既存の重みは残ります。SHA-256が違うときは処理を止めて新しい版を発行してください。アップロード後に端末側の処理だけが中断した場合は同じタスクを再実行できます。
-5. 配信対象の変更はmanifest・モデルカード・アプリをまとめたPRで確認します。転送だけでアプリは切り替わりません。公開後は `task model:smoke` でmanifest、同じサイトの版別モデルカード、重みを照合します。旧版に戻す場合は直前のアプリとmanifestを一緒に復元し、旧URLの重みをそのまま利用します。
+5. 配信対象の変更はmanifest・モデルカード・アプリをまとめたPRで確認します。転送だけでアプリは切り替わりません。デプロイ時は `task model:check-upload` がR2から重みを読み取り、Git上のmanifestと照合します。取得できない場合やハッシュが異なる場合は、インフラを変更する前に停止します。
+6. 公開後は `task model:smoke` でmanifest、同じサイトの版別モデルカード、重みを照合します。旧版に戻す場合は直前のアプリとmanifestを一緒に復元し、旧URLの重みをそのまま利用します。
 
 ### GitHub ReleasesからR2へ転送する場合
 
