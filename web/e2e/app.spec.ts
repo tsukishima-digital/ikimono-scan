@@ -314,6 +314,42 @@ test("Supported species is a browsable photo gallery with credits at the bottom"
   ).toBe(true);
 });
 
+test("The home page matches the shipped model and only the gallery needs the photo catalog", async ({
+  page,
+}) => {
+  const photos: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/species/") || /species-photos|SpeciesGallery/.test(path)) {
+      photos.push(path);
+    }
+  });
+  await page.goto("/");
+  const link = page.getByRole("link", { name: /種に対応/ });
+  await expect(link).toBeVisible();
+  const response = await page.request.get("/models/manifest.json");
+  const { classes } = await response.json();
+  await expect(link).toContainText(classes.length.toLocaleString("ja-JP"));
+  await page.getByRole("link", { name: "写真を選ぶ" }).click();
+  await expect(page.getByLabel("写真を選ぶ")).toBeAttached();
+  expect(photos).toEqual([]);
+  await page.goto("/supported-species");
+  await expect(page.getByText(`${classes.length.toLocaleString("ja-JP")}種`, { exact: true })).toBeVisible();
+  const search = page.getByRole("combobox", { name: "生き物を検索" });
+  for (const [term, name] of [
+    ["いわがに", "イワガニ"],
+    ["Graphium sarpedon", "アオスジアゲハ"],
+    ["Rhyothemis variegata", "Rhyothemis variegata"],
+  ] as const) {
+    await search.fill(term);
+    await page.getByRole("button", { name: `${name}を表示`, exact: true }).click();
+    const selected = page.locator("li[aria-current=true]");
+    await expect(selected).toContainText(name);
+    await expectDecodedImages(page, selected.getByRole("img"));
+  }
+  expect(photos.length).toBeGreaterThan(0);
+});
+
 test("Supported species uses two compact card columns on mobile", async ({
   page,
 }) => {
@@ -363,12 +399,16 @@ test("Supported species search reveals and moves to an unloaded card", async ({
       }),
     )
     .toBe(true);
-  expect(
-    await page
-      .getByRole("list", { name: "判定できる生き物の一覧" })
-      .getByRole("listitem")
-      .count(),
-  ).toBeGreaterThan(24);
+  const cards = page
+    .getByRole("list", { name: "判定できる生き物の一覧" })
+    .getByRole("listitem");
+  expect(await cards.count()).toBeGreaterThan(24);
+  expect(await cards.count()).toBeLessThanOrEqual(48);
+  const previous = page.getByRole("button", { name: "前の生き物を表示" });
+  const loaded = await cards.count();
+  await previous.click();
+  await expect(cards).toHaveCount(loaded + 24);
+  await expect(target).toHaveAttribute("aria-current", "true");
 });
 
 test("Supported species search stays below the header only while browsing cards", async ({

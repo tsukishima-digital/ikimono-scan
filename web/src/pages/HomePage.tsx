@@ -27,7 +27,7 @@ export function HomePage() {
             className="mt-3 inline-flex items-center gap-1 text-sm hover:underline"
             href="/supported-species"
           >
-            日本で見られる甲虫422種に対応
+            昆虫・クモ・カニなど2,144種に対応
             <Icon name="next" size={16} />
           </AppLink>
           <div className="mt-7 grid gap-3 min-[801px]:mt-10">

@@ -577,7 +577,7 @@ describe("App", () => {
       "/scan",
     );
     expect(
-      screen.getByRole("link", { name: "日本で見られる甲虫422種に対応" }),
+      screen.getByRole("link", { name: "昆虫・クモ・カニなど2,144種に対応" }),
     ).toHaveAttribute("href", "/supported-species");
     expect(
       within(screen.getByRole("contentinfo")).getByRole("link", {
@@ -650,7 +650,7 @@ describe("App", () => {
     expect(
       await screen.findByRole("heading", { name: "判定できる生き物" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("2種", { selector: "strong" })).toBeInTheDocument();
+    expect(await screen.findByText("2種", { selector: "strong" })).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "生き物を検索" }),
     ).toBeInTheDocument();
@@ -676,7 +676,8 @@ describe("App", () => {
     expect(precision.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(precision);
     const explanation = precision.closest("details")!;
-    expect(explanation).toHaveTextContent("約8割");
+    expect(explanation).toHaveTextContent("約80%");
+    expect(explanation).toHaveTextContent("名前の表示を見送った写真も含みます");
     expect(explanation).toHaveTextContent("写真に写った生き物");
     expect(explanation).not.toHaveTextContent(/3,?188|79\.7%|甲虫/);
 
@@ -701,9 +702,12 @@ describe("App", () => {
     ).toHaveFocus();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await waitFor(() => expect(photoButton).toHaveFocus());
+    expect(photoButton).toHaveFocus();
 
     const credit = screen.getByRole("note", { name: "写真クレジット" });
+    expect(within(credit).queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.click(within(credit).getByText("写真クレジット"));
+    await within(credit).findAllByRole("listitem");
     expect(
       speciesList.compareDocumentPosition(credit) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -931,9 +935,12 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "更新情報" }),
     ).toBeInTheDocument();
-    const [latest, original] = screen.getAllByRole("article");
+    const [latest, redesign, original] = screen.getAllByRole("article");
+    expect(latest).toHaveTextContent("v0.2.0");
+    expect(latest).toHaveTextContent("2,144種");
+    expect(within(latest).getByRole("link")).toHaveAttribute("href", "/supported-species");
     expect(
-      within(latest).getByRole("heading", { name: "画面を見やすくしました" }),
+      within(redesign).getByRole("heading", { name: "画面を見やすくしました" }),
     ).toBeInTheDocument();
     expect(original).toHaveTextContent("v0.1.0");
     expect(
@@ -985,6 +992,7 @@ describe("App", () => {
       notice.getByRole("heading", { name: "生きたまま持ち運ばないでください" }),
     ).toBeVisible();
     expect(notice.getByText(/特定外来生物の可能性があります/)).toBeVisible();
+    expect(notice.getByText(/この判定だけで捕獲・駆除しない/)).toBeVisible();
     expect(
       notice.getByRole("link", { name: "環境省の情報を見る" }),
     ).toBeVisible();

@@ -27,6 +27,7 @@ export const interactions: Record<string, string[]> = {
   "pages/ScannerPage.tsx:tab": ["camera", "photo"],
   "pages/ScannerPage.tsx:status": ["camera-denied"],
   "pages/SupportedSpeciesPage.tsx:alert": ["gallery-error"],
+  "pages/SupportedSpeciesPage.tsx:status": ["gallery-loading"],
 };
 
 export const automaticShots = new Set([

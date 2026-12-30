@@ -164,7 +164,7 @@ function Prediction({ result }: { result: ClassificationResult }) {
           名前がわかりませんでした
         </h1>
         <p className="mt-3 text-sm leading-6 text-muted">
-          生き物の全体がまん中に写った、明るい写真を使ってみてください。今は日本で見られる甲虫を調べられます。
+          生き物の全体がまん中に写った、明るい写真を使ってみてください。昆虫やクモ、カニなど、判定できる種類は限られています。
         </p>
         <AppLink
           className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-bold underline decoration-apple decoration-3 underline-offset-4"
@@ -178,6 +178,9 @@ function Prediction({ result }: { result: ClassificationResult }) {
 
   const { commonName, scientificName } = first.classInfo;
   const alternatives = visibleAlternativePredictions(result.predictions);
+  const includesInvasiveLonghorn = [first, ...alternatives].some(
+    ({ classInfo }) => classInfo.id === "494519" || classInfo.id === "128525",
+  );
   // Leave room for font rounding on phones, including 15-character names.
   const nameSize =
     commonName && commonName.length >= 14
@@ -199,12 +202,14 @@ function Prediction({ result }: { result: ClassificationResult }) {
       {scientificName === "Aromia bungii" && (
         <section
           aria-label="取り扱いの注意"
-          className="mt-3 border-l-4 border-caution py-3 pl-3 text-sm"
+          className="mt-2 border-l-4 border-caution py-2 pl-3 text-sm"
         >
           <h2 className="text-[1.1875rem] leading-snug font-bold tracking-tight break-keep wrap-anywhere text-caution-text">
             生きたまま<wbr />持ち運ばないでください
           </h2>
-          <p className="mt-1">特定外来生物の可能性があります。</p>
+          <p className="mt-1">
+            特定外来生物の可能性があります。この判定だけで捕獲・駆除しないでください。
+          </p>
           <a
             className="mt-1 inline-flex min-h-7 items-center gap-1 text-[13px] underline underline-offset-4"
             href={externalLinks.environmentMinistryAromia}
@@ -214,6 +219,11 @@ function Prediction({ result }: { result: ClassificationResult }) {
             環境省の情報を見る <span aria-hidden="true">↗</span>
           </a>
         </section>
+      )}
+      {includesInvasiveLonghorn && scientificName !== "Aromia bungii" && (
+        <p className="mt-3 border-l-4 border-caution py-2 pl-3 text-sm">
+          似た種類がいます。この判定だけで捕獲・駆除しないでください。
+        </p>
       )}
       {alternatives.length > 0 && (
         <ol
