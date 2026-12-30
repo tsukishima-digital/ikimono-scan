@@ -239,6 +239,21 @@ tasks:
     cmds:
       - python scripts/publish_model.py --bundle-dir "$MODEL_BUNDLE_DIR"
 
+  model:upload-release:
+    desc: Request a verified R2 upload from an existing GitHub Release on main
+    requires:
+      vars: [BUNDLE_DIR]
+    env:
+      MODEL_BUNDLE_DIR: "{{.BUNDLE_DIR}}"
+    cmds:
+      - |
+        set -eu
+        manifest="$MODEL_BUNDLE_DIR/manifest.json"
+        version=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest")
+        python scripts/verify_model_release.py "$manifest" "$MODEL_BUNDLE_DIR/species-v$version.onnx"
+        digest=$(python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest())' "$manifest")
+        gh workflow run upload-model.yml --ref main --field version="$version" --field manifest_sha256="$digest"
+
   model:smoke:
     desc: Verify the public model against the tracked manifest
     cmds:

@@ -1,0 +1,70 @@
+name: Upload versioned model to R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in model-vX.Y.Z, without the prefix
+        type: string
+        required: true
+      manifest_sha256:
+        description: SHA-256 of the reviewed manifest.json, including the class order
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-model-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download only the reviewed release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          mkdir "$RUNNER_TEMP/model"
+          cd "$RUNNER_TEMP/model"
+          gh release download "model-v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --pattern manifest.json --pattern "species-v$VERSION.onnx"
+          printf '%s  manifest.json\n' "$MANIFEST_SHA256" | sha256sum --check
+          python "$GITHUB_WORKSPACE/scripts/verify_model_release.py" manifest.json "species-v$VERSION.onnx"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the pinned upload tools
+        run: |
+          scripts/install_ci_tools.sh task
+          npm --prefix web ci
+      - name: Conditionally create and verify the model object
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: task model:upload BUNDLE_DIR="$RUNNER_TEMP/model"
+      - name: Verify the versioned URL before switching the app
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd "$RUNNER_TEMP/model"
+          file="species-v$VERSION.onnx"
+          curl --fail --silent --show-error --retry 3 --max-time 60 \
+            "https://ikimono-scan.app/models/$file" --output served.onnx
+          cmp "$file" served.onnx
+          sha256sum manifest.json "$file" >> "$GITHUB_STEP_SUMMARY"
