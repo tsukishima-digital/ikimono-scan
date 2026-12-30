@@ -224,10 +224,11 @@ tasks:
       MODEL_LICENSE: "{{.LICENSE}}"
       MODEL_OUTPUT_DIR: "{{.OUTPUT_DIR}}"
       MODEL_SOURCE: "{{.SOURCE}}"
+      MODEL_WEIGHT_BITS: '{{.WEIGHT_BITS | default "32"}}'
       MODEL_VERSION: "{{.VERSION}}"
     cmds:
-      - uv run ikimono-scan-ml-export-web --checkpoint "$MODEL_CHECKPOINT" --output-dir "$MODEL_OUTPUT_DIR" --version "$MODEL_VERSION" --license "$MODEL_LICENSE" --source "$MODEL_SOURCE"
-      - python scripts/verify_model_release.py "$MODEL_OUTPUT_DIR/manifest.json" "$MODEL_OUTPUT_DIR/beetles-v$MODEL_VERSION.onnx"
+      - uv run ikimono-scan-ml-export-web --checkpoint "$MODEL_CHECKPOINT" --output-dir "$MODEL_OUTPUT_DIR" --version "$MODEL_VERSION" --license "$MODEL_LICENSE" --source "$MODEL_SOURCE" --weight-bits "$MODEL_WEIGHT_BITS"
+      - python scripts/verify_model_release.py "$MODEL_OUTPUT_DIR/manifest.json" "$MODEL_OUTPUT_DIR/species-v$MODEL_VERSION.onnx"
 
   model:upload:
     desc: Upload a verified ONNX model to R2 and stage its manifest for deployment
@@ -256,6 +257,7 @@ tasks:
           VERSION: "{{.VERSION}}"
           LICENSE: "{{.LICENSE}}"
           SOURCE: "{{.SOURCE}}"
+          WEIGHT_BITS: '{{.WEIGHT_BITS | default "32"}}'
           OUTPUT_DIR: "{{.OUTPUT_DIR}}"
       - task: model:upload
         vars:
