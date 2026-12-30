@@ -4,6 +4,8 @@ Ikimono Scan is a nonprofit, open-source web app that classifies species locally
 
 Never commit datasets, model weights, API keys, or credentials. Before acquiring or redistributing training data or publishing a model, verify the iNaturalist terms and each photo license.
 
+For dataset changes, training, and model evaluation, follow the [training policy](docs/training-policy.md).
+
 Submit changes with tests through a pull request. Never push directly to `main`.
 
 ## Fast feedback workflow

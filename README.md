@@ -18,7 +18,7 @@
 
 生き物スキャンは[ikimono-scan.app](https://ikimono-scan.app)で公開しています。本番の公開と更新は、mainを対象とした手動のGitHub Actions workflowから行います。デプロイ後は公開URL、モデルの整合性、実ブラウザでの推論を検証します。
 
-甲虫分類モデルv0.1.0はONNXとしてモデル用R2 bucketへ配置済みで、配信manifestもmainで管理しています。対応種と一般向けの評価値はmanifestからWebページへ表示し、詳しい評価、配布条件、学習データ監査は[モデルカード](web/public/models/v0.1.0.md)に記録しています。
+アプリと同じ[甲虫分類モデル v0.1.0（ONNX、CC BY-NC 4.0）](https://ikimono-scan.app/models/beetles-v0.1.0.onnx)を直接ダウンロードできます。対応種とSHA-256は[配信中のmanifest](https://ikimono-scan.app/models/manifest.json)で、詳しい評価、配布条件、学習データ監査は[モデルカード](web/public/models/v0.1.0.md)で確認できます。
 
 MVPは甲虫の写真を入力する条件付き分類サービスです。対象外画像を広く検出することより、対応範囲を利用者へ明示し、対象画像について撮影・選択から端末内推論、結果表示、再試行までを安定して完了できることを優先します。
 
