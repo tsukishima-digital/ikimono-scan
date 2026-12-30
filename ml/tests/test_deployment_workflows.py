@@ -208,6 +208,19 @@ def test_task_unpublish_dispatches_the_main_workflow_instead_of_applying_locally
     assert "terraform apply" not in source
 
 
+def test_cf_tasks_and_terraform_use_the_checked_project_build():
+    tasks = yaml.safe_load(TASKFILE.read_text())["tasks"]
+    for name, subcommand in (("login", "login --no-browser"), ("whoami", "whoami")):
+        task = tasks[f"cf:{name}"]
+        assert task["dir"] == "web"
+        assert task["cmds"] == [f"node_modules/.bin/cf auth {subcommand}"]
+
+    production = (REPOSITORY_ROOT / "infra/production/main.tf").read_text()
+    assets = ".cloudflare/output/v1/workers/default/assets"
+    assert f'directory = "${{path.module}}/../../web/{assets}"' in production
+    assert assets in (REPOSITORY_ROOT / "web/scripts/check-build.mjs").read_text()
+
+
 def test_mobile_preview_tasks_use_cloudflare_without_local_terraform_apply():
     taskfile = yaml.safe_load(TASKFILE.read_text())
     source = "\n".join(taskfile["tasks"]["dev:mobile"]["cmds"])

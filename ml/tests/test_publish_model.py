@@ -51,7 +51,7 @@ def test_deploy_check_only_reads_the_tracked_object(tmp_path: Path, monkeypatch)
     manifest, model = _bundle(tmp_path)
     before = manifest.read_bytes()
     remote = FakeRemote()
-    monkeypatch.setattr(publish_model, "WranglerR2Remote", lambda bucket: remote)
+    monkeypatch.setattr(publish_model, "CloudflareR2Remote", lambda bucket: remote)
     monkeypatch.setattr(
         sys, "argv", ["publish_model.py", "--check-upload", "--tracked-manifest", str(manifest)]
     )
@@ -136,3 +136,54 @@ def test_publish_script_can_be_invoked_directly():
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def test_cf_uses_project_profile_and_hashes_only_raw_object_bytes(monkeypatch, tmp_path: Path):
+    _, model = _bundle(tmp_path)
+    payload = b"\x00\xff\n\r"
+    expected = hashlib.sha256(payload).hexdigest()
+    calls = []
+
+    def invoke(command, **kwargs):
+        calls.append((command, kwargs["cwd"]))
+        return subprocess.CompletedProcess(command, 0, stdout=payload, stderr=b"notice")
+
+    monkeypatch.setattr(subprocess, "run", invoke)
+    remote = publish_model.CloudflareR2Remote(bucket="test-models")
+    remote.upload_if_missing(model, expected)
+    assert remote.download_sha256(model.name) == expected
+
+    web = REPOSITORY_ROOT / "web"
+    assert calls == [
+        (["node", "scripts/put-model.mjs", "test-models", str(model), expected], web),
+        (
+            [
+                "node_modules/.bin/cf",
+                "r2",
+                "objects",
+                "get",
+                model.name,
+                "--bucket-name",
+                "test-models",
+            ],
+            web,
+        ),
+    ]
+
+
+def test_cf_read_error_never_promotes_partial_bytes(monkeypatch, tmp_path: Path):
+    manifest, model = _bundle(tmp_path)
+    tracked = tmp_path / "tracked.json"
+
+    def invoke(command, **kwargs):
+        if command[0] == "node":
+            return subprocess.CompletedProcess(command, 0)
+        return subprocess.CompletedProcess(command, 1, stdout=model.read_bytes(), stderr=b"denied")
+
+    monkeypatch.setattr(subprocess, "run", invoke)
+    remote = publish_model.CloudflareR2Remote(bucket="test-models")
+    with pytest.raises(RuntimeError, match="denied"):
+        ModelPublisher(remote=remote).publish(
+            manifest_path=manifest, model_path=model, tracked_manifest_path=tracked
+        )
+    assert not tracked.exists()

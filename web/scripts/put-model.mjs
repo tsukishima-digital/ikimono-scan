@@ -1,51 +1,63 @@
-// Wrangler's R2 CLI doesn't expose conditional writes. Use a temporary remote
-// binding so R2 checks for an existing object atomically, even across machines.
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { getPlatformProxy } from "wrangler";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { bindings } from "cf/config";
+import inject from "light-my-request";
+import { createServer } from "vite";
 
-export async function putIfMissing(bucket, key, bytes, expectedSha256) {
-  if (createHash("sha256").update(bytes).digest("hex") !== expectedSha256) {
+// cf r2 objects put has no create-only flag. Use the cf Vite plugin's R2
+// binding to check If-None-Match atomically, without exposing a Vite port.
+export async function upload(bucket, file, digest, { localState } = {}) {
+  const bytes = await readFile(file);
+  if (createHash("sha256").update(bytes).digest("hex") !== digest) {
     throw new Error("Model changed after verification");
   }
-  return bucket.put(key, bytes, {
-    onlyIf: new Headers({ "If-None-Match": "*" }),
-    sha256: expectedSha256,
-    httpMetadata: {
-      contentType: "application/octet-stream",
-      cacheControl: "public, max-age=31536000, immutable",
-    },
-  });
-}
 
-async function upload(bucketName, file, digest) {
-  const directory = await mkdtemp(join(tmpdir(), "ikimono-model-"));
-  const configPath = join(directory, "wrangler.json");
-  let proxy;
+  const remote = localState === undefined;
+  const server = await createServer({
+    root: resolve(import.meta.dirname, ".."),
+    configFile: false,
+    envDir: false,
+    publicDir: false,
+    appType: "custom",
+    server: { middlewareMode: true, watch: null, ws: false, hmr: false },
+    plugins: [
+      cloudflare({
+        config: () => ({
+          worker: {
+            name: "ikimono-model-upload",
+            compatibilityDate: "2026-08-10",
+            entrypoint: "./scripts/model-upload-worker.mjs",
+            env: {
+              MODELS: bindings.r2({ name: bucket, dev: { remote } }),
+              MODEL_KEY: bindings.text(basename(file)),
+              MODEL_SHA256: bindings.text(digest),
+            },
+          },
+        }),
+        types: { generate: false },
+        remoteBindings: remote,
+        persistState: remote ? false : { path: localState },
+        inspectorPort: false,
+      }),
+    ],
+  });
+
   try {
-    await writeFile(configPath, JSON.stringify({
-      name: "ikimono-scan-model-upload",
-      compatibility_date: "2026-08-10",
-      r2_buckets: [{ binding: "MODELS", bucket_name: bucketName, remote: true }],
-    }));
-    proxy = await getPlatformProxy({
-      configPath,
-      remoteBindings: true,
-      persist: false,
-      envFiles: [],
-    });
-    const result = await putIfMissing(proxy.env.MODELS, basename(file), await readFile(file), digest);
-    // publish_model.py verifies the remote bytes independently in both cases.
-    console.log(result ? "Created new object" : "Kept existing object");
+    const result = await inject(server.middlewares, { method: "PUT", url: "/upload", payload: bytes });
+    if (result.statusCode === 201) return true;
+    if (result.statusCode === 412) return false;
+    throw new Error(`Conditional R2 upload failed (HTTP ${result.statusCode})`);
   } finally {
-    await proxy?.dispose();
-    await rm(directory, { recursive: true, force: true });
+    await server.close();
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await upload(...process.argv.slice(2));
+  const [, , bucket, file, digest] = process.argv;
+  const created = await upload(bucket, file, digest);
+  // publish_model.py checks the stored bytes independently in both cases.
+  console.log(created ? "Created new object" : "Kept existing object");
 }

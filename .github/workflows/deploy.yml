@@ -61,6 +61,8 @@ jobs:
       - name: Run deployment gates
         run: task deploy:check
       - name: Verify the model in R2 before any infrastructure changes
+        env:
+          CF_SEND_TELEMETRY: "false"
         run: task model:check-upload
       - name: Bootstrap remote state
         run: task infra:bootstrap

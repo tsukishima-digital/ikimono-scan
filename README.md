@@ -41,6 +41,8 @@ pip install -e '.[dev]'
 pytest
 ```
 
+Node.js 22.19以降のLTSを使います。Cloudflare CLI（`cf`）も `npm ci` でインストールします。認証と転送の手順は[モデルの公開手順](docs/model-release.md#r2への転送)を参照してください。
+
 WebアプリはReact、ONNX Runtime Web、Cloudflare Workers Static Assetsで構成します。WASMを互換性の基準とし、利用可能なブラウザではWebGPUを優先します。
 
 ```console
