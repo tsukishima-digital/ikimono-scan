@@ -14,27 +14,40 @@ Webアプリが読む `manifest.json` には最低限、`version`、`modelUrl`�
 
 R2バケットは非公開に保ち、Cloudflare Workerを通じて推論用の重みを含むONNXを認証なしで配信します。アップロード後はURLを知っていればmanifestの切り替え前でも取得できるため、公開条件の確認は転送前に済ませます。モデル更新時は[README](../README.md)のダウンロードリンク、manifest、モデルカードを同じ版に揃えます。学習用checkpointの配布は対象外です。
 
-当面はR2から配信します。[R2の無料枠](https://developers.cloudflare.com/r2/pricing/)はアカウント全体の保存量と操作回数で確認し、[Workersの利用量](https://developers.cloudflare.com/workers/platform/pricing/)も別途確認します。版ごとの配布物を別に保管する必要が生じた場合は、GitHub Releasesに同じONNX、manifest、モデルカードを置く方法を検討します。ReleasesをR2への転送元にする場合も、承認したSHA-256との照合と上書き防止を維持します。
+当面はR2から配信します。[R2の無料枠](https://developers.cloudflare.com/r2/pricing/)はアカウント全体の保存量と操作回数で確認し、[Workersの利用量](https://developers.cloudflare.com/workers/platform/pricing/)も別途確認します。GitHub Releasesを版ごとの配布物の保管やR2への転送に使う場合も、重みはGitに追加しません。
 
-## 変換とアップロード
+## 変換と確認
 
-新しいバージョン番号を`VERSION`に、認証なしで読めるその版のモデルカードのURLを`MODEL_CARD_URL`に設定します。ライセンスはその版の配布条件に合わせます。
+学習済みcheckpoint、和名カタログ、新しいバージョン番号を用意します。PS Softmaxでは目・科・種の重みとバイアスを合算した `folded.pt` を使います。合算は学習側で済ませ、検証用写真で合算前後の結果を照合します。以下は8ビット版の例です。配布条件は版ごとに確認し、未確認なら公開を見送ります。
 
-```console
+```sh
+VERSION=0.2.0
+BUNDLE="artifacts/models/v${VERSION}"
 task model:export \
-  CHECKPOINT=/path/to/best.pt \
+  CHECKPOINT=/path/to/folded.pt \
   VERSION="${VERSION}" \
   LICENSE=CC-BY-NC-4.0 \
-  SOURCE="${MODEL_CARD_URL}"
-
-task model:upload BUNDLE_DIR="artifacts/models/v${VERSION}"
+  SOURCE="/models/v${VERSION}.md" \
+  WEIGHT_BITS=8
 ```
 
-`model:export`はcheckpointからONNXとmanifestを生成し、公開条件とSHA-256を検証します。`model:upload`は同名オブジェクトがR2に存在しないことを確認してONNXだけを送り、private bucketから再取得したSHA-256が一致した場合に限り、Git管理対象のmanifestを更新します。両方を続けて行う場合は`task model:prepare-and-upload`を使います。
+`WEIGHT_BITS` 省略時は32ビットです。両方を比較する場合は別々の `OUTPUT_DIR` を指定します。変換後のクラス順、既存種の網羅、SHA-256、精度、ダウンロード時間、実機での判定を確認し、対応するモデルカードを作成します。評価結果をmanifestへ記入する場合は転送前に確定させます。
 
-manifestの変更はPRで確認し、mainへ反映した後に`task deploy`で通常のGitHub Actionsデプロイを起動します。デプロイ後は`model:smoke`が公開URLからモデルを再取得し、同じSHA-256を検証します。これにより、private bucketへの転送、ユーザー向けモデルの切り替え、公開経路の検証を分離します。`UNPUBLISHED`の重みはアップロードできません。
+## R2への転送
 
-`model:smoke`はモデルカードを検証しません。公開後は配信中のmanifestの`source`とREADMEのリンクも開き、同じ版のモデルカードと配布条件を確認します。
+同じバンドルに対して、認証環境に合った経路を一つ選びます。
+
+- **手元から直接**　Wranglerで認証し、`task model:upload BUNDLE_DIR="$BUNDLE"` を実行します。R2の読み書きとリモートバインディング用のWorkersプレビュー権限が必要です。変換から一度に行う場合は `task model:prepare-and-upload` に変換時と同じ引数を指定できます。
+- **GitHub Releasesから**　同じリポジトリの `model-v${VERSION}` に、確認した `manifest.json` と `species-v${VERSION}.onnx` を置きます。`task model:upload-release BUNDLE_DIR="$BUNDLE"` でmainの[転送ワークフロー](../.github/workflows/upload-model.yml)を起動します。手元のmanifestのSHA-256と照合し、R2への転送後に公開URLのファイルも比較します。起動だけでは転送完了を意味しません。Actionsの成功を確認し、手元で `cp "$BUNDLE/manifest.json" web/public/models/manifest.json` を実行します。Actionsから取得できない下書きの場合、公開範囲はそのままにして直接転送の経路を使います。
+
+どちらも同名キーが存在しない場合だけ書き込み、R2から再取得した重みのSHA-256が一致した場合に限り、実行環境のmanifestを更新します。通信中断後は同じバンドルで再実行できます。同じ版に異なる重みを送った場合は、既存オブジェクトを残して停止します。異なるモデルには新しい版を割り当ててください。
+
+## アプリの切り替えと復旧
+
+1. 公開URLから取得したONNXのSHA-256を照合します。新旧の重みは別のURLで共存します。
+2. manifest、版別のモデルカード、README、和名、一覧用の写真と出典、画面の対応種数を同じPRで更新し、`task release:check` を実行します。
+3. PRのマージ後、`task deploy` でmainのデプロイを開始します。Actionsは先に `task model:check-upload` でR2の重みを読み取り、Git上のmanifestのSHA-256と照合します。取得できない場合や不一致の場合はインフラを変更する前に停止します。Actionsの完了を確認します。`task model:smoke` は公開中のmanifest、同じサイトにある版別モデルカード、ONNXのSHA-256を照合します。READMEに記載したリンクと配布条件も確認します。実モデルの推論とキャッシュ利用もデプロイ時にテストします。
+4. 戻す場合はアプリとmanifestを含む切り替えPRの変更を新しいPRで戻し、デプロイと確認を繰り返します。R2上のファイルを削除したり上書きしたりする必要はありません。
 
 ## 学習データの監査
 
