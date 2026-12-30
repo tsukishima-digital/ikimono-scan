@@ -1,5 +1,6 @@
 const MODEL_PREFIX = "/models/";
 const MODEL_MANIFEST = "/models/manifest.json";
+const MODEL_CARD = /^\/models\/v[0-9]+\.[0-9]+\.[0-9]+\.md$/;
 
 export default {
   async fetch(request, env) {
@@ -9,12 +10,17 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (url.pathname === MODEL_MANIFEST) {
-      const response = await env.ASSETS.fetch(request);
+    if (url.pathname === MODEL_MANIFEST || MODEL_CARD.test(url.pathname)) {
+      // The protected mobile preview uses the dev server as its asset origin.
+      const response = env.ASSETS
+        ? await env.ASSETS.fetch(request)
+        : await fetch(request);
       if (response.headers.get("content-type")?.includes("text/html")) {
         return new Response("Not found", { status: 404 });
       }
-      return response;
+      const result = new Response(response.body, response);
+      result.headers.set("cache-control", "no-cache");
+      return result;
     }
 
     const key = url.pathname.slice(MODEL_PREFIX.length);

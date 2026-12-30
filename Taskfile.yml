@@ -224,10 +224,11 @@ tasks:
       MODEL_LICENSE: "{{.LICENSE}}"
       MODEL_OUTPUT_DIR: "{{.OUTPUT_DIR}}"
       MODEL_SOURCE: "{{.SOURCE}}"
+      MODEL_WEIGHT_BITS: '{{.WEIGHT_BITS | default "32"}}'
       MODEL_VERSION: "{{.VERSION}}"
     cmds:
-      - uv run ikimono-scan-ml-export-web --checkpoint "$MODEL_CHECKPOINT" --output-dir "$MODEL_OUTPUT_DIR" --version "$MODEL_VERSION" --license "$MODEL_LICENSE" --source "$MODEL_SOURCE"
-      - python scripts/verify_model_release.py "$MODEL_OUTPUT_DIR/manifest.json" "$MODEL_OUTPUT_DIR/beetles-v$MODEL_VERSION.onnx"
+      - uv run ikimono-scan-ml-export-web --checkpoint "$MODEL_CHECKPOINT" --output-dir "$MODEL_OUTPUT_DIR" --version "$MODEL_VERSION" --license "$MODEL_LICENSE" --source "$MODEL_SOURCE" --weight-bits "$MODEL_WEIGHT_BITS"
+      - python scripts/verify_model_release.py "$MODEL_OUTPUT_DIR/manifest.json" "$MODEL_OUTPUT_DIR/species-v$MODEL_VERSION.onnx"
 
   model:upload:
     desc: Upload a verified ONNX model to R2 and stage its manifest for deployment
@@ -237,6 +238,26 @@ tasks:
       MODEL_BUNDLE_DIR: "{{.BUNDLE_DIR}}"
     cmds:
       - python scripts/publish_model.py --bundle-dir "$MODEL_BUNDLE_DIR"
+
+  model:upload-release:
+    desc: Request a verified R2 upload from an existing GitHub Release on main
+    requires:
+      vars: [BUNDLE_DIR]
+    env:
+      MODEL_BUNDLE_DIR: "{{.BUNDLE_DIR}}"
+    cmds:
+      - |
+        set -eu
+        manifest="$MODEL_BUNDLE_DIR/manifest.json"
+        version=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest")
+        python scripts/verify_model_release.py "$manifest" "$MODEL_BUNDLE_DIR/species-v$version.onnx"
+        digest=$(python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest())' "$manifest")
+        gh workflow run upload-model.yml --ref main --field version="$version" --field manifest_sha256="$digest"
+
+  model:check-upload:
+    desc: Check the staged R2 bytes against the tracked manifest without writing
+    cmds:
+      - python scripts/publish_model.py --check-upload
 
   model:smoke:
     desc: Verify the public model against the tracked manifest
@@ -256,6 +277,7 @@ tasks:
           VERSION: "{{.VERSION}}"
           LICENSE: "{{.LICENSE}}"
           SOURCE: "{{.SOURCE}}"
+          WEIGHT_BITS: '{{.WEIGHT_BITS | default "32"}}'
           OUTPUT_DIR: "{{.OUTPUT_DIR}}"
       - task: model:upload
         vars:

@@ -60,6 +60,8 @@ jobs:
           npm --prefix web ci
       - name: Run deployment gates
         run: task deploy:check
+      - name: Verify the model in R2 before any infrastructure changes
+        run: task model:check-upload
       - name: Bootstrap remote state
         run: task infra:bootstrap
       - name: Verify R2 lock semantics

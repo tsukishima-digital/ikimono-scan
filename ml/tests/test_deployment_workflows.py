@@ -38,6 +38,7 @@ def test_deployment_workflows_pin_every_third_party_action():
         "ci.yml",
         "terraform-plan.yml",
         "deploy.yml",
+        "upload-model.yml",
         "preview.yml",
         "unpublish.yml",
     ):
@@ -51,6 +52,7 @@ def test_deployment_workflows_only_use_actions_allowed_by_repository_policy():
         "ci.yml",
         "terraform-plan.yml",
         "deploy.yml",
+        "upload-model.yml",
         "preview.yml",
         "unpublish.yml",
     ):
@@ -85,6 +87,26 @@ def test_deploy_is_manual_serialized_and_applies_a_saved_plan():
     assert "pull_request_target" not in source
     assert "scripts/install_ci_tools.sh terraform task gitleaks" in source
     assert "task model:smoke" in source
+    assert source.index("task model:check-upload") < source.index("task infra:bootstrap")
+    assert "task model:upload" not in source
+
+
+def test_model_upload_is_pinned_manual_and_separate_from_deployment():
+    workflow, source = _workflow("upload-model.yml")
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["upload"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    assert "sha256sum --check" in source and "cmp " in source
+    assert source.index("verify_model_release.py") < source.index("task model:upload")
+    assert "R2_SECRET_ACCESS_KEY" not in source
+    assert "R2_ACCESS_KEY_ID" not in source
+    assert "task deploy" not in source and "git push" not in source
+    assert "terraform" not in source
+    for step in job["steps"]:
+        if "CLOUDFLARE_API_TOKEN" in step.get("env", {}):
+            assert step["run"].startswith("task model:upload ")
 
 
 def test_ci_and_deploy_share_the_pinned_gitleaks_installer():
@@ -297,11 +319,14 @@ def test_model_tasks_export_locally_and_upload_without_dispatching_actions():
     taskfile = yaml.safe_load(TASKFILE.read_text())
     export_source = "\n".join(taskfile["tasks"]["model:export"]["cmds"])
     upload_source = "\n".join(taskfile["tasks"]["model:upload"]["cmds"])
+    check_source = "\n".join(taskfile["tasks"]["model:check-upload"]["cmds"])
     smoke_source = "\n".join(taskfile["tasks"]["model:smoke"]["cmds"])
 
     assert "ikimono-scan-ml-export-web" in export_source
     assert "publish_model.py" in upload_source
     assert "gh workflow run" not in upload_source
+    assert "publish_model.py --check-upload" in check_source
+    assert "--bundle-dir" not in check_source
     assert "verify_public_model.py" in smoke_source
 
 
