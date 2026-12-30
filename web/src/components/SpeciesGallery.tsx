@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { speciesPhotos, type SpeciesPhoto } from "../content/species-photos";
 import type { ModelClass } from "../inference/types";
-import { shouldDismissPhotoSheet } from "../photo-sheet-motion";
+import { advancePhotoSheet, shouldDismissPhotoSheet } from "../photo-sheet-motion";
 import { Icon } from "./Icon";
 
 const GALLERY_BATCH_SIZE = 24;
@@ -42,7 +42,8 @@ function normalizeSearchText(value: string) {
 }
 
 export function SpeciesGallery({ species }: { species: ModelClass[] }) {
-  const [visibleCount, setVisibleCount] = useState(GALLERY_BATCH_SIZE);
+  const [start, setStart] = useState(0);
+  const [end, setEnd] = useState(GALLERY_BATCH_SIZE);
   const [query, setQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [revealRequest, setRevealRequest] = useState<RevealRequest>();
@@ -50,13 +51,21 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
   const lastTrigger = useRef<HTMLElement | null>(null);
   const highlightedId = revealRequest?.id;
 
+  const searchable = useMemo(
+    () =>
+      species.map((target, index) => ({
+        target,
+        index,
+        commonName: normalizeSearchText(target.commonName ?? ""),
+        scientificName: normalizeSearchText(target.scientificName),
+      })),
+    [species],
+  );
   const normalizedQuery = normalizeSearchText(query);
   const suggestions = useMemo(() => {
     if (!normalizedQuery) return [];
-    return species
-      .map((target, index) => {
-        const commonName = normalizeSearchText(target.commonName ?? "");
-        const scientificName = normalizeSearchText(target.scientificName);
+    return searchable
+      .map(({ target, index, commonName, scientificName }) => {
         const rank =
           commonName === normalizedQuery
             ? 0
@@ -82,7 +91,7 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
       )
       .map(({ target }) => target)
       .slice(0, 8);
-  }, [normalizedQuery, species]);
+  }, [normalizedQuery, searchable]);
 
   useEffect(() => {
     if (!revealRequest) return;
@@ -90,17 +99,17 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
     if (!card) return;
     card.scrollIntoView({ behavior: "auto", block: "center" });
     card.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-  }, [revealRequest, visibleCount]);
+  }, [revealRequest]);
 
   function revealSpecies(target: ModelClass) {
     const targetIndex = species.findIndex(({ id }) => id === target.id);
     if (targetIndex < 0) return;
-    setVisibleCount(
-      Math.max(
-        visibleCount,
-        Math.ceil((targetIndex + 1) / GALLERY_BATCH_SIZE) * GALLERY_BATCH_SIZE,
-      ),
-    );
+    // A search near the end of the list must not mount thousands of cards.
+    if (targetIndex < start || targetIndex >= end) {
+      const batchStart = Math.floor(targetIndex / GALLERY_BATCH_SIZE) * GALLERY_BATCH_SIZE;
+      setStart(Math.max(0, batchStart - GALLERY_BATCH_SIZE));
+      setEnd(batchStart + GALLERY_BATCH_SIZE);
+    }
     setQuery(target.commonName || target.scientificName);
     setShowSuggestions(false);
     setRevealRequest((current) => ({
@@ -120,8 +129,15 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
 
   function closePhoto() {
     setSelectedSpecies(undefined);
-    window.requestAnimationFrame(() => lastTrigger.current?.focus());
   }
+
+  // Restore focus as the dialog disappears. A later animation frame can
+  // steal focus from a search the user has already started.
+  useLayoutEffect(() => {
+    if (selectedSpecies || !lastTrigger.current) return;
+    lastTrigger.current.focus({ preventScroll: true });
+    lastTrigger.current = null;
+  }, [selectedSpecies]);
 
   return (
     <>
@@ -183,10 +199,12 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
                           onClick={() => revealSpecies(target)}
                           aria-label={`${target.commonName || target.scientificName}を表示`}
                         >
-                          <strong>{target.commonName || "和名なし"}</strong>
-                          <i className="text-xs text-muted">
-                            {target.scientificName}
-                          </i>
+                          <strong>{target.commonName || target.scientificName}</strong>
+                          {target.commonName && (
+                            <i className="text-xs text-muted">
+                              {target.scientificName}
+                            </i>
+                          )}
                         </button>
                       </li>
                     ))}
@@ -201,13 +219,24 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
           </div>
         </div>
 
+        {start > 0 && (
+          <div className="mt-6 flex justify-center">
+            <button
+              className="action secondary"
+              type="button"
+              onClick={() => setStart((index) => Math.max(0, index - GALLERY_BATCH_SIZE))}
+            >
+              前の生き物を表示
+            </button>
+          </div>
+        )}
         <ul
           className="mt-6 grid list-none grid-cols-4 gap-4 p-0 max-[900px]:grid-cols-3 max-[620px]:grid-cols-2 max-[620px]:gap-3"
           aria-label="判定できる生き物の一覧"
         >
-          {species.slice(0, visibleCount).map((target) => {
+          {species.slice(start, end).map((target) => {
             const photo = speciesPhotos[target.id];
-            const name = target.commonName || "和名なし";
+            const name = target.commonName || target.scientificName;
             return (
               <li
                 className={`min-w-0 scroll-mt-28 rounded-[20px] outline-offset-4 transition-[outline-color,box-shadow] duration-200 ${
@@ -250,14 +279,12 @@ export function SpeciesGallery({ species }: { species: ModelClass[] }) {
           })}
         </ul>
 
-        {visibleCount < species.length && (
+        {end < species.length && (
           <div className="mt-10 flex justify-center">
             <button
               className="action secondary"
               type="button"
-              onClick={() =>
-                setVisibleCount((count) => count + GALLERY_BATCH_SIZE)
-              }
+              onClick={() => setEnd((index) => index + GALLERY_BATCH_SIZE)}
             >
               さらに表示
             </button>
@@ -279,11 +306,13 @@ function SpeciesCardCaption({ species }: { species: ModelClass }) {
         className="line-clamp-2 text-[14px] leading-[1.55] max-[620px]:text-[13px]"
         data-testid="species-card-common-name"
       >
-        {species.commonName || "和名なし"}
+        {species.commonName || species.scientificName}
       </strong>
-      <i className="mt-1.5 line-clamp-1 block text-[11px] text-muted">
-        {species.scientificName}
-      </i>
+      {species.commonName && (
+        <i className="mt-1.5 line-clamp-1 block text-[11px] text-muted">
+          {species.scientificName}
+        </i>
+      )}
     </span>
   );
 }
@@ -313,7 +342,7 @@ function PhotoDialog({
       }
     | undefined
   >(undefined);
-  const name = selected.species.commonName || "和名なし";
+  const name = selected.species.commonName || selected.species.scientificName;
 
   function stopAnimation() {
     if (animationFrame.current !== undefined) {
@@ -352,20 +381,13 @@ function PhotoDialog({
     }
 
     stopAnimation();
-    let position = sheetOffset.current;
-    let velocity = initialVelocity;
+    let motion = { position: sheetOffset.current, velocity: initialVelocity };
     let previousTime = performance.now();
-    const stiffness = 460;
-    const damping = 38;
 
     const advance = (time: number) => {
-      const elapsed = Math.min((time - previousTime) / 1000, 0.032);
-      previousTime = time;
-      const acceleration =
-        -stiffness * (position - target) - damping * velocity;
-      velocity += acceleration * elapsed;
-      position += velocity * elapsed;
-      if (target === 0) position = Math.max(0, position);
+      motion = advancePhotoSheet(motion, target, time - previousTime);
+      previousTime = Math.max(time, previousTime);
+      const { position, velocity } = motion;
       if (drag.current) drag.current.offset = position;
       applySheetOffset(position);
 
@@ -582,14 +604,16 @@ function PhotoDialog({
           data-testid="species-photo-information"
         >
           <h3
-            className="m-0 text-[clamp(25px,4vw,34px)] font-semibold tracking-[-0.04em]"
+            className="m-0 text-[clamp(25px,4vw,34px)] font-semibold tracking-[-0.04em] wrap-anywhere"
             id="species-photo-title"
           >
             {name}
           </h3>
-          <i className="mt-1.5 block text-sm text-muted">
-            {selected.species.scientificName}
-          </i>
+          {selected.species.commonName && (
+            <i className="mt-1.5 block text-sm text-muted">
+              {selected.species.scientificName}
+            </i>
+          )}
           <p className="mt-4 mb-0 text-[11px] leading-[1.7] text-muted">
             写真: {selected.photo.attribution} /{" "}
             <a

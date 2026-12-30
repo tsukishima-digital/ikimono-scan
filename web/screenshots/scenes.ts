@@ -158,10 +158,18 @@ export async function species(page: Page, take: Take) {
     await take(`details-${index + 1}`, await summary.innerText());
     await summary.click();
   }
-  await page.route("**/models/manifest.json", (route) =>
-    route.fulfill({ status: 503 }),
-  );
+  let finishRequest!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finishRequest = resolve;
+  });
+  await page.route("**/models/manifest.json", async (route) => {
+    await pending;
+    await route.fulfill({ status: 503 });
+  });
   await page.goto(paths[0]);
+  await page.getByRole("status").waitFor();
+  await take("gallery-loading", "一覧の読み込み中");
+  finishRequest();
   await page.getByRole("alert").waitFor();
   await take("gallery-error", "一覧の読み込み失敗");
 }

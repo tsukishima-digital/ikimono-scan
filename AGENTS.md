@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Ikimono Scan is a nonprofit, open-source web app that classifies species locally from an image. The MVP covers beetles observed in Japan and prioritizes Aromia bungii. Keep the supported scope and uncertainty explicit in the UI.
+Ikimono Scan is a nonprofit, open-source web app that classifies species locally from an image. The current model covers arthropods observed in Japan and prioritizes Aromia bungii. Keep the supported scope and uncertainty explicit in the UI.
 
 Never commit datasets, model weights, API keys, or credentials. Before acquiring or redistributing training data or publishing a model, verify the iNaturalist terms and each photo license.
 
