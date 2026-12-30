@@ -23,6 +23,7 @@ def test_production_provider_update_also_selects_the_python_workaround_audit():
 
 def test_deployment_workflow_selects_infra_and_web_checks():
     assert scopes_for_paths([".github/workflows/deploy.yml"]) == {"infra", "web"}
+    assert scopes_for_paths([".github/workflows/upload-model.yml"]) == {"python", "web"}
 
 
 def test_non_executable_docs_do_not_select_code_checks():

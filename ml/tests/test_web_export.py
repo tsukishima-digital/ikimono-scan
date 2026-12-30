@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 import torch
 from ikimono_scan_ml import web_export
 
@@ -45,6 +46,25 @@ def test_build_manifest_preserves_checkpoint_class_order() -> None:
     assert manifest["minimumConfidence"] == 0.6
 
 
+def test_catalog_preserves_punctuation_in_scientific_names() -> None:
+    label = web_export._manifest_class(
+        "198813_nymphalis_l_album", {"198813": {"scientificName": "Nymphalis l-album"}}
+    )
+    assert label == {"id": "198813", "scientificName": "Nymphalis l-album"}
+
+
+@pytest.mark.parametrize("version", ["../test", "1", "0.01.0"])
+def test_invalid_version_does_not_load_the_checkpoint(tmp_path, version) -> None:
+    with pytest.raises(ValueError, match="version"):
+        web_export.export_checkpoint(
+            checkpoint_path=tmp_path / "best.pt",
+            output_dir=tmp_path,
+            version=version,
+            license_name="UNPUBLISHED",
+            source="test",
+        )
+
+
 def test_export_checkpoint_writes_model_and_manifest(tmp_path: Path, monkeypatch) -> None:
     checkpoint = {
         "architecture": "efficientnet_b0",
@@ -79,7 +99,7 @@ def test_export_checkpoint_writes_model_and_manifest(tmp_path: Path, monkeypatch
     assert model.evaluated
     assert artifacts.manifest_path == tmp_path / "models" / "manifest.json"
     manifest = json.loads(artifacts.manifest_path.read_text(encoding="utf-8"))
-    assert manifest["modelUrl"] == "/models/beetles-v0.1.0.onnx"
+    assert manifest["modelUrl"] == "/models/species-v0.1.0.onnx"
     assert manifest["sha256"] == hashlib.sha256(model_bytes).hexdigest()
 
 

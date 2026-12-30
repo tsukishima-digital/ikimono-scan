@@ -18,9 +18,11 @@ import {
 // Pre-commit stashes unstaged edits but leaves unrelated untracked files on
 // disk. A regular test run should also catch pages that aren't staged yet.
 const files = process.env.PRE_COMMIT
-  ? execFileSync("git", ["ls-files", "-z", "--", "src"], {
+  // Hooks in a linked worktree can inherit GIT_DIR without GIT_WORK_TREE.
+  // Run from the repository root so Git resolves the same staged paths.
+  ? execFileSync("git", ["-C", "..", "ls-files", "-z", "--", "web/src"], {
       encoding: "utf8",
-    }).split("\0")
+    }).split("\0").map((file) => file.slice("web/".length))
   : readdirSync("src", { recursive: true, encoding: "utf8" }).map(
       (file) => "src/" + file.replaceAll("\\", "/"),
     );

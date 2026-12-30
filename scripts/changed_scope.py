@@ -23,6 +23,8 @@ def scopes_for_paths(paths: Iterable[str]) -> set[str]:
             scopes.add("python")
         if path == ".github/workflows/ci.yml":
             scopes.update(("infra", "python", "web"))
+        if path == ".github/workflows/upload-model.yml":
+            scopes.update(("python", "web"))
         if path in {
             ".github/workflows/deploy.yml",
             ".github/workflows/terraform-plan.yml",

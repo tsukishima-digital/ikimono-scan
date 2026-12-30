@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +32,12 @@ def export_checkpoint(
     license_name: str,
     source: str,
     taxonomy_catalog_path: str | Path | None = DEFAULT_TAXONOMY_CATALOG_PATH,
+    weight_bits: int = 32,
 ) -> WebExportArtifacts:
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
+        raise ValueError("Model version must have the form X.Y.Z")
+    if weight_bits not in (8, 32):
+        raise ValueError("weight_bits must be 8 or 32")
     checkpoint_path = Path(checkpoint_path)
     output_dir = Path(output_dir)
     checkpoint = load_checkpoint(checkpoint_path, map_location="cpu")
@@ -46,7 +52,7 @@ def export_checkpoint(
     model.eval()
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    model_path = output_dir / f"beetles-v{version}.onnx"
+    model_path = output_dir / f"species-v{version}.onnx"
     torch.onnx.export(
         model,
         torch.zeros(1, 3, image_size, image_size),
@@ -57,6 +63,10 @@ def export_checkpoint(
         do_constant_folding=True,
         dynamo=False,
     )
+    if weight_bits == 8:
+        from ikimono_scan_ml.weight_quantization import quantize_weights
+
+        quantize_weights(model_path)
     sha256 = hashlib.sha256(model_path.read_bytes()).hexdigest()
     taxonomy_catalog = _load_taxonomy_catalog(taxonomy_catalog_path)
     manifest = build_manifest(
@@ -111,7 +121,10 @@ def _manifest_class(label: str, taxonomy_catalog: dict[str, dict[str, str]]) -> 
         "id": taxon_id,
         "scientificName": " ".join([name_parts[0].capitalize(), *name_parts[1:]]),
     }
-    common_name = taxonomy_catalog.get(taxon_id, {}).get("commonName")
+    taxon = taxonomy_catalog.get(taxon_id, {})
+    if taxon.get("scientificName"):
+        result["scientificName"] = taxon["scientificName"]
+    common_name = taxon.get("commonName")
     if common_name:
         result["commonName"] = common_name
     return result
@@ -136,6 +149,7 @@ def export_web_cli() -> None:
     parser.add_argument("--version", required=True)
     parser.add_argument("--license", required=True, dest="license_name")
     parser.add_argument("--source", required=True)
+    parser.add_argument("--weight-bits", type=int, choices=(8, 32), default=32)
     parser.add_argument(
         "--taxonomy-catalog",
         default=str(DEFAULT_TAXONOMY_CATALOG_PATH),
@@ -147,6 +161,7 @@ def export_web_cli() -> None:
         version=args.version,
         license_name=args.license_name,
         source=args.source,
+        weight_bits=args.weight_bits,
         taxonomy_catalog_path=args.taxonomy_catalog,
     )
     print(json.dumps({key: str(value) for key, value in artifacts.__dict__.items()}, indent=2))

@@ -24,6 +24,7 @@ def main() -> None:
     export_parser.add_argument("--version", required=True)
     export_parser.add_argument("--license", required=True, dest="license_name")
     export_parser.add_argument("--source", required=True)
+    export_parser.add_argument("--weight-bits", type=int, choices=(8, 32), default=32)
     export_parser.add_argument(
         "--taxonomy-catalog",
         default="ml/taxonomy/ja.json",
@@ -57,6 +58,7 @@ def main() -> None:
             version=args.version,
             license_name=args.license_name,
             source=args.source,
+            weight_bits=args.weight_bits,
             taxonomy_catalog_path=args.taxonomy_catalog,
         )
         print(json.dumps({key: str(value) for key, value in artifacts.__dict__.items()}, indent=2))

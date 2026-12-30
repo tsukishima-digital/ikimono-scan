@@ -24,11 +24,21 @@ def verify_public_model(
     public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
     download: Callable[[str], bytes] | None = None,
 ) -> str:
-    """Download the manifest's public model URL and verify its SHA-256."""
+    """Check the active release, versioned model card and public weight bytes."""
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    public_url = urljoin(public_base_url.rstrip("/") + "/", manifest["modelUrl"])
-    model_bytes = (download or _download_with_retries)(public_url)
+    fetch = download or _download_with_retries
+    base = public_base_url.rstrip("/") + "/"
+    if json.loads(fetch(urljoin(base, "/models/manifest.json"))) != manifest:
+        raise ValueError("The public manifest does not match the tracked release")
+    card = f"v{manifest['version']}.md"
+    if (
+        manifest.get("source") == f"/models/{card}"
+        and fetch(urljoin(base, manifest["source"])) != (manifest_path.parent / card).read_bytes()
+    ):
+        raise ValueError("The public model card does not match the tracked release")
+    public_url = urljoin(base, manifest["modelUrl"])
+    model_bytes = fetch(public_url)
     if hashlib.sha256(model_bytes).hexdigest() != manifest["sha256"].lower():
         raise ValueError("The public model SHA-256 does not match the manifest")
     return public_url
