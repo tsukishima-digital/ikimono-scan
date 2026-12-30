@@ -13,6 +13,18 @@ tasks:
       - echo "Result fixtures /__dev/result?case=normal|target|uncertain|no-alternatives|long-name|loading|classifying"
       - npm run dev -- --host 127.0.0.1 --port {{.PORT | default "5175"}}
 
+  cf:login:
+    desc: Sign in to the project-pinned Cloudflare CLI from any terminal
+    dir: web
+    cmds:
+      - node_modules/.bin/cf auth login --no-browser
+
+  cf:whoami:
+    desc: Show the current Cloudflare CLI identity and accounts
+    dir: web
+    cmds:
+      - node_modules/.bin/cf auth whoami
+
   dev:mobile:
     desc: Start the Access-protected HTTPS preview for mobile UI checks
     deps: [ui:assets]

@@ -24,7 +24,7 @@ resource "cloudflare_workers_script" "app" {
   main_module        = "index.js"
 
   assets = {
-    directory = "${path.module}/../../web/dist"
+    directory = "${path.module}/../../web/.cloudflare/output/v1/workers/default/assets"
     config = {
       headers            = file("${path.module}/../../web/public/_headers")
       not_found_handling = "single-page-application"

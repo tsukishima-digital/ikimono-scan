@@ -26,45 +26,29 @@ class ModelRemote(Protocol):
     def download_sha256(self, key: str) -> str: ...
 
 
-class WranglerR2Remote:
-    """Access the production model bucket through the local Wrangler login."""
+class CloudflareR2Remote:
+    """Use the same cf account and project directory for writes and independent reads."""
 
     def __init__(self, *, bucket: str) -> None:
         self.bucket = bucket
 
     def upload_if_missing(self, model: Path, digest: str) -> None:
         subprocess.run(
-            ["node", "web/scripts/put-model.mjs", self.bucket, str(model.resolve()), digest],
-            cwd=REPOSITORY_ROOT,
+            ["node", "scripts/put-model.mjs", self.bucket, str(model.resolve()), digest],
+            cwd=REPOSITORY_ROOT / "web",
             check=True,
         )
 
     def download_sha256(self, key: str) -> str:
-        result = self._get(key)
-        if result.returncode != 0:
-            raise RuntimeError(result.stderr.decode(errors="replace").strip())
-        return hashlib.sha256(result.stdout).hexdigest()
-
-    def _get(self, key: str) -> subprocess.CompletedProcess[bytes]:
-        return subprocess.run(
-            [
-                "npm",
-                "--prefix",
-                "web",
-                "exec",
-                "--",
-                "wrangler",
-                "r2",
-                "object",
-                "get",
-                f"{self.bucket}/{key}",
-                "--remote",
-                "--pipe",
-            ],
-            cwd=REPOSITORY_ROOT,
+        result = subprocess.run(
+            ["node_modules/.bin/cf", "r2", "objects", "get", key, "--bucket-name", self.bucket],
+            cwd=REPOSITORY_ROOT / "web",
             capture_output=True,
             check=False,
         )
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.decode(errors="replace").strip())
+        return hashlib.sha256(result.stdout).hexdigest()
 
 
 class ModelPublisher:
@@ -123,7 +107,7 @@ def main() -> int:
     parser.add_argument("--tracked-manifest", type=Path, default=DEFAULT_TRACKED_MANIFEST)
     args = parser.parse_args()
 
-    publisher = ModelPublisher(remote=WranglerR2Remote(bucket=args.bucket))
+    publisher = ModelPublisher(remote=CloudflareR2Remote(bucket=args.bucket))
     if args.check_upload:
         manifest = json.loads(args.tracked_manifest.read_text(encoding="utf-8"))
         publisher.check_uploaded(manifest)
