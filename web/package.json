@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && cf build",
+    "postbuild": "node scripts/check-build.mjs",
     "build:e2e": "npm run typecheck && VITE_E2E_FIXTURES=true vite build --config vite.e2e.config.ts",
     "dev": "vite",
     "screenshots:check": "vitest run screenshots/coverage.test.ts",
@@ -26,7 +27,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@cloudflare/vite-plugin": "1.63.2",
+    "@cloudflare/vite-plugin": "2.2.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.62.1",
     "@tailwindcss/vite": "4.3.3",
@@ -35,24 +36,23 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.2.4",
     "@vitejs/plugin-react": "6.0.5",
+    "cf": "1.4.0",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.3",
     "globals": "17.9.0",
     "jsdom": "30.0.1",
+    "light-my-request": "7.0.3",
+    "miniflare": "5.20261217.1",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vite": "8.4.4",
-    "vitest": "4.1.12",
-    "wrangler": "4.150.0"
+    "vitest": "4.1.12"
   },
   "overrides": {
     "jsdom": {
       "undici": "8.12.3"
-    },
-    "miniflare": {
-      "undici": "7.30.1"
     }
   }
 }

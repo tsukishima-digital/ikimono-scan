@@ -26,11 +26,8 @@ def test_mobile_preview_runs_the_tracked_vite_and_named_tunnel_commands():
         "--strictPort",
     ]
     assert tunnel_command() == [
-        "npm",
-        "exec",
-        "--",
-        "wrangler",
-        "tunnel",
+        "node_modules/.bin/cf",
+        "tunnels",
         "run",
         "ikimono-scan-preview",
     ]

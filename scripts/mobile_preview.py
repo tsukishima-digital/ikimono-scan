@@ -32,8 +32,8 @@ def vite_command() -> list[str]:
 
 
 def tunnel_command() -> list[str]:
-    """Return the repository-pinned Wrangler command for the named tunnel."""
-    return ["npm", "exec", "--", "wrangler", "tunnel", "run", TUNNEL_NAME]
+    """Run the existing Access-protected tunnel with the pinned Cloudflare CLI."""
+    return ["node_modules/.bin/cf", "tunnels", "run", TUNNEL_NAME]
 
 
 def resolve_web_root(configured_root: str | None) -> Path:
@@ -97,7 +97,7 @@ def run_preview() -> None:
         if vite.poll() is not None:
             raise RuntimeError("Vite開発サーバーが終了しました。")
         raise RuntimeError(
-            "Cloudflare Tunnelが終了しました。Wranglerのログイン状態を確認してください。"
+            "Cloudflare Tunnelが終了しました。task cf:whoami で認証状態を確認してください。"
         )
     except KeyboardInterrupt:
         print("\nスマホプレビューを終了します。", flush=True)

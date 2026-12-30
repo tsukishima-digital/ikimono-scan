@@ -35,12 +35,38 @@ task model:export \
 
 ## R2への転送
 
-同じバンドルに対して、認証環境に合った経路を一つ選びます。
+R2に書き込むと、アプリの切り替え前でも版付きURLから取得できます。配布条件と実機の確認を終えてから、次のどちらか一方を使います。
 
-- **手元から直接**　Wranglerで認証し、`task model:upload BUNDLE_DIR="$BUNDLE"` を実行します。R2の読み書きとリモートバインディング用のWorkersプレビュー権限が必要です。変換から一度に行う場合は `task model:prepare-and-upload` に変換時と同じ引数を指定できます。
-- **GitHub Releasesから**　同じリポジトリの `model-v${VERSION}` に、確認した `manifest.json` と `species-v${VERSION}.onnx` を置きます。`task model:upload-release BUNDLE_DIR="$BUNDLE"` でmainの[転送ワークフロー](../.github/workflows/upload-model.yml)を起動します。手元のmanifestのSHA-256と照合し、R2への転送後に公開URLのファイルも比較します。起動だけでは転送完了を意味しません。Actionsの成功を確認し、手元で `cp "$BUNDLE/manifest.json" web/public/models/manifest.json` を実行します。Actionsから取得できない下書きの場合、公開範囲はそのままにして直接転送の経路を使います。
+### 認証済みの端末から直接転送する
 
-どちらも同名キーが存在しない場合だけ書き込み、R2から再取得した重みのSHA-256が一致した場合に限り、実行環境のmanifestを更新します。通信中断後は同じバンドルで再実行できます。同じ版に異なる重みを送った場合は、既存オブジェクトを残して停止します。異なるモデルには新しい版を割り当ててください。
+[Cloudflare CLI `cf`](https://developers.cloudflare.com/cf/get-started/) はWebプロジェクトに固定しています。Node.js 22.19以降のLTSとTask、Pythonを使います。グローバルインストールは不要です。以前のCLIのログイン状態は引き継がれません。
+
+```sh
+npm --prefix web ci
+task cf:whoami
+# 未認証の場合は別の端末のブラウザでも承認できます。
+task cf:login
+task cf:whoami
+```
+
+対象アカウントを確認します。複数のアカウントがある場合は `CLOUDFLARE_ACCOUNT_ID` を明示します。必要な権限はR2の読み書きと、リモートバインディング用のWorkersプレビューです。学習機と転送先が別なら、検証済みのバンドルだけを転送し、受信側でもチェックサムを確認します。認証ファイルやトークンを端末間でコピーする必要はありません。
+
+```sh
+task model:upload BUNDLE_DIR="$BUNDLE"
+task model:check-upload
+```
+
+`task model:upload` は実行したチェックアウトの `web/public/models/manifest.json` を更新します。別の端末でPRを作る場合は、検証した同じmanifestを使います。変換から一度に行う場合は `task model:prepare-and-upload` に変換時と同じ引数を指定できます。
+
+### GitHub Releasesから転送する
+
+同じリポジトリの `model-v${VERSION}` に、確認した `manifest.json` と `species-v${VERSION}.onnx` を置きます。`task model:upload-release BUNDLE_DIR="$BUNDLE"` でmainの[転送ワークフロー](../.github/workflows/upload-model.yml)を起動します。手元のmanifestのSHA-256と照合し、R2への転送後に公開URLのファイルも比較します。起動だけでは転送完了を意味しません。Actionsの成功を確認し、手元で `cp "$BUNDLE/manifest.json" web/public/models/manifest.json` を実行します。Actionsから取得できない下書きの場合、公開範囲はそのままにして直接転送の経路を使います。
+
+### 上書き防止とリトライ
+
+`cf` 1.4の `r2 objects put` には新規作成専用の指定がありません。両経路ともCloudflare Viteプラグインのリモートバインディングを使い、[R2の条件付き書き込み](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/#conditional-operations) で `If-None-Match: *` を適用します。書き込み用Workerはプロセス内でのみ実行し、デプロイしません。読み取りには `cf r2 objects get` を使います。
+
+同名キーが存在しない場合だけ書き込み、R2から再取得した重みのSHA-256が一致した場合に限り、実行環境のmanifestを更新します。通信中断後は同じバンドルで再実行できます。同じ版に異なる重みを送った場合は、既存オブジェクトを残して停止します。異なるモデルには新しい版を割り当ててください。
 
 ## アプリの切り替えと復旧
 

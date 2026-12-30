@@ -1,45 +1,70 @@
 // @vitest-environment node
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { expect, it, vi } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import worker from "../../infra/production/worker/index.js";
-import { putIfMissing } from "./put-model.mjs";
+import uploader from "./model-upload-worker.mjs";
+import { upload } from "./put-model.mjs";
 
 const key = "species-v0.2.0.onnx";
 const request = (name) => new Request("https://example.test/models/" + name);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 it("allows one concurrent writer and serves only that immutable model", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "model-test-"));
-  const configPath = join(dir, "wrangler.json");
-  let proxy;
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: await readFile("../infra/production/worker/index.js", "utf8"),
+    compatibilityDate: "2026-08-10",
+    r2Buckets: ["MODELS"],
+    cf: false,
+  }));
   try {
-    await writeFile(configPath, JSON.stringify({
-      name: "model-test",
-      compatibility_date: "2026-08-10",
-      r2_buckets: [{ binding: "MODELS", bucket_name: "local-model-test" }],
-    }));
-    proxy = await getPlatformProxy({ configPath, persist: false, remoteBindings: false, envFiles: [] });
-    const bucket = proxy.env.MODELS;
+    const MODELS = await runtime.getR2Bucket("MODELS");
     const files = [Buffer.from("first"), Buffer.from("second")];
-    await expect(putIfMissing(bucket, key, files[0], digest(files[1]))).rejects.toThrow("changed");
-    expect(await bucket.head(key)).toBeNull();
-    const results = await Promise.all(files.map((file) => putIfMissing(bucket, key, file, digest(file))));
-    expect(results.filter(Boolean)).toHaveLength(1);
-    const winner = files[results.findIndex(Boolean)];
-    expect(await putIfMissing(bucket, key, winner, digest(winner))).toBeNull();
-    const response = await worker.fetch(request(key), proxy.env);
+    const put = (file) => uploader.fetch(
+      new Request("http://localhost/upload", { method: "PUT", body: file }),
+      { MODELS, MODEL_KEY: key, MODEL_SHA256: digest(file) },
+    );
+    const results = await Promise.all(files.map(put));
+    expect(results.map((result) => result.status).sort()).toEqual([201, 412]);
+    const winner = files[results.findIndex((result) => result.status === 201)];
+    expect((await put(winner)).status).toBe(412);
+    const response = await runtime.dispatchFetch(request(key).url);
     expect(await response.text()).toBe(winner.toString());
     expect(response.headers.get("cache-control")).toContain("immutable");
     expect(response.headers.get("content-type")).toBe("application/octet-stream");
-    expect((await worker.fetch(request("absent.onnx"), proxy.env)).status).toBe(404);
+    expect((await runtime.dispatchFetch(request("absent.onnx").url)).status).toBe(404);
   } finally {
-    await proxy?.dispose();
-    await rm(dir, { recursive: true, force: true });
+    await runtime.dispose();
+  }
+}, 30000);
+
+it("writes once via the cf binding and reads the original raw bytes via cf", async () => {
+  const localState = await mkdtemp(join(tmpdir(), "model-test-"));
+  const path = join(localState, key);
+  const bucket = "local-model-test";
+  const bytes = Buffer.from([0, 255, 1, 13, 10, 128]);
+  try {
+    await writeFile(path, bytes);
+    await expect(upload(bucket, path, digest("wrong"), { localState })).rejects.toThrow("changed");
+    expect(await upload(bucket, path, digest(bytes), { localState })).toBe(true);
+    await writeFile(path, "replacement");
+    expect(await upload(bucket, path, digest("replacement"), { localState })).toBe(false);
+
+    const { stdout } = await promisify(execFile)(
+      "node_modules/.bin/cf",
+      ["r2", "objects", "get", key, "--bucket-name", bucket, "--local", "--persist-to", localState],
+      { encoding: "buffer", env: { ...process.env, CF_SEND_TELEMETRY: "false", CI: "1" } },
+    );
+    expect(stdout).toEqual(bytes);
+  } finally {
+    await rm(localState, { recursive: true, force: true });
   }
 }, 30000);
 
